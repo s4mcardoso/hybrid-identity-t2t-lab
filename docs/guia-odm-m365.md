@@ -13,6 +13,8 @@ DISCOVERY  ->  MATCH  ->  MIGRATE
  (achar)      (casar)    (copiar)
 ```
 
+Antes de migrar qualquer **conteúdo** (e-mail, OneDrive, Teams), entra mais uma decisão: os **rótulos de confidencialidade** da origem. Se existir conteúdo com rótulo que criptografa, o fluxo de rótulos vem primeiro (seção 6).
+
 O botão **MIGRATE** fica cinza até existirem contas descobertas e casadas.
 
 Para lembrar: descobrir, casar, migrar. Pular o casamento é o erro clássico, porque o ODM acaba criando uma conta nova no destino quando o certo era usar a que já existe.
@@ -183,7 +185,66 @@ Quando um dado está faltando ou desatualizado, é o segundo que resolve.
 
 ---
 
-## 6. Antes de migrar: a foto do destino
+## 6. Rótulos de confidencialidade: antes de migrar conteúdo
+
+> [!IMPORTANT]
+> **Resolva os rótulos antes da pré-carga.** Um e-mail ou arquivo protegido por rótulo com criptografia fica amarrado ao tenant de origem. Ele migra, mas deixa de abrir quando a origem é desligada. Depois que o conteúdo já migrou sem o tratamento de rótulos, corrigir dá muito mais trabalho.
+
+### Por que vem primeiro
+
+O rótulo (sensitivity label) é uma etiqueta do Microsoft Purview, como "Confidencial". Alguns só marcam o conteúdo; outros também **criptografam**, e a criptografia usa as chaves do tenant de origem. O ODM consegue tirar a proteção na leitura e aplicar de novo no destino com o rótulo equivalente, mas só se os rótulos estiverem descobertos e casados **antes** de a migração copiar o conteúdo.
+
+### A pergunta do levantamento
+
+Antes de qualquer migração de conteúdo:
+
+| Pergunta | Onde conferir |
+|---|---|
+| A origem tem rótulos publicados? | Purview da origem: **Information Protection > Sensitivity labels** |
+| Algum rótulo criptografa? | No rótulo, a parte de **encryption / access control** |
+| Existe conteúdo com esses rótulos? | Purview: **Data explorer** ou **Content explorer** |
+| O destino já tem rótulos? Com quais nomes? | Purview do destino |
+
+Se a origem não usa rótulos com criptografia, registre que verificou e siga sem o fluxo. Se usa, o fluxo entra no plano.
+
+### O fluxo, na ordem
+
+1. **Consentimentos no Quest On Demand:**
+
+   | Consentimento | Tenant |
+   |---|---|
+   | AIP protected content migration - **Read** | **Origem** (só pode ser usado nela) |
+   | AIP protected content migration - **Write** | **Destino** (só pode ser usado nele) |
+
+2. **Criar os rótulos no destino e publicar.** A definição do rótulo não migra, só o conteúdo rotulado. O cliente decide se o destino terá os mesmos rótulos ou uma estrutura nova. Publicar numa política é obrigatório para o rótulo valer.
+3. **Descobrir** (Discover All) na área **Sensitivity Labels** do projeto. O ODM lista os rótulos com o caminho completo; a barra `\` mostra a hierarquia de rótulo e sub-rótulo.
+4. **Casar** (Match) cada rótulo da origem com o do destino, por seleção ou por arquivo.
+5. Só então migrar o conteúdo com a opção de rótulos marcada: **Process emails and calendar items sensitivity labels** no e-mail, e a opção equivalente no OneDrive, no SharePoint e no Teams.
+
+![Rótulos descobertos na origem](img/68-labels-descobertos.png)
+
+No lab, a descoberta achou 3 rótulos ativos na origem: *Confidential - Finance*, *Highly Confidential* e *Project - Falcon*. A coluna Target Label fica vazia até o Match.
+
+### Dicas e cuidados
+
+- **Publicação demora.** Rótulo novo leva de minutos a horas para aparecer no Outlook e no OneDrive dos usuários. Crie e publique no destino logo no começo do projeto.
+- **Casar pelo sentido, não só pelo nome.** "Confidencial" na origem pode corresponder a "Restrito" no destino. Quem define o par é o time de segurança do cliente, e a decisão fica registrada.
+- **Rótulo sem par no destino** precisa de decisão: criar um equivalente ou aceitar migrar sem rótulo, com o cliente de acordo.
+- **Arquivo protegido por senha** não passa pelo tratamento de rótulos e migra como está, com o rótulo da origem.
+- **Delta não pega mudança só de rótulo.** Se alguém só troca o rótulo de um item na origem, o incremental não leva esse item de novo.
+- **Origem só lê, destino escreve.** Por isso Read na origem e Write no destino. É o mesmo padrão dos outros consentimentos (Minimal na origem, Full no destino).
+- **Teste com conteúdo de verdade.** Crie na origem um e-mail e um arquivo com um rótulo que criptografa, migre e abra no destino com o usuário migrado. Só a abertura no destino prova que o fluxo funcionou.
+
+### Padrão que uso
+
+1. No levantamento, a pergunta "vocês usam rótulos do Purview com criptografia?" entra no checklist.
+2. Se sim: consentimentos Read e Write, rótulos criados e publicados no destino, descoberta e Match, tudo **antes da pré-carga**.
+3. Teste com um e-mail e um arquivo protegidos antes da primeira onda.
+4. Em todas as tarefas de conteúdo, a opção de rótulos marcada.
+
+---
+
+## 7. Antes de migrar: a foto do destino
 
 Antes da primeira migração rodei o modo de validação do [kit](../scripts/kit-validacao-odm.ps1) (opção 4). Ele só lê os dois tenants e compara seis camadas: conta, caixa, pastas, itens do kit, uma amostra de e-mails reais e o OneDrive.
 
@@ -196,7 +257,7 @@ O destino não estava vazio. A Caixa de Entrada tinha 2 ou 3 e-mails que a próp
 
 Esse relatório fica como evidência do "antes". Depois da migração roda de novo, e a meta é os 60 pendentes virarem OK.
 
-## 7. Migrate Mail: o assistente tela por tela
+## 8. Migrate Mail: o assistente tela por tela
 
 O assistente tem 12 telas: Start, Licensing Plan, Migration Options, Migration Settings, Sensitivity labels, Mail Flow, Mail Folders, Date Range, Notification, Reporting, Schedule e Summary.
 
@@ -332,6 +393,8 @@ Durante o projeto a caixa continua protegida, porque a origem segue com a reten�
 ### Sensitivity labels (tela 5)
 
 ![Sensitivity labels](img/61-migrate-mail-labels.png)
+
+O fluxo completo de rótulos, que vem antes da migração, está na [seção 6](#6-rótulos-de-confidencialidade-antes-de-migrar-conteúdo). Resumo:
 
 Rótulos de confidencialidade (sensitivity labels) são as etiquetas do Microsoft Purview, como "Confidencial" ou "Uso interno". Alguns rótulos também **criptografam** o e-mail, e essa criptografia é amarrada ao tenant de origem. Se o e-mail chega ao destino ainda criptografado com a chave da origem, o usuário perde o acesso a ele quando a origem é desligada. É esse o aviso em vermelho da tela.
 
