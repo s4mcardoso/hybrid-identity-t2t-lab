@@ -563,8 +563,11 @@ function Ler-Graph($pares, [string]$lado, $camadas) {
             $kit = New-Object System.Collections.Generic.List[object]
             $cache = @{}
             $cache[$inbox.id] = "Caixa de Entrada"
-            $f = Url "startswith(subject,'Teste migracao')"
-            foreach ($m in (Todos "v1.0/users/$upn/messages?`$filter=$f&`$select=id,subject,parentFolderId,isDraft,hasAttachments,receivedDateTime&`$top=100")) {
+            # busca sem $filter no servidor: lista os mais recentes e filtra aqui, porque o filtro por
+            # assunto do Graph não encontrava itens migrados no destino
+            $msgs = @((Graph GET "v1.0/users/$upn/messages?`$top=1000&`$orderby=receivedDateTime%20desc&`$select=id,subject,parentFolderId,isDraft,hasAttachments,receivedDateTime" -Tentativas 2).value |
+                      Where-Object { [string]$_.subject -like "Teste migracao*" })
+            foreach ($m in $msgs) {
                 $it = Item-Kit "E-mail" $m.subject
                 $it.Pasta    = Nome-Pasta $upn $m.parentFolderId $cache
                 $it.Rascunho = [bool]$m.isDraft
@@ -578,14 +581,16 @@ function Ler-Graph($pares, [string]$lado, $camadas) {
                 }
                 $kit.Add($it)
             }
-            $f = Url "subject eq 'Reuniao de validacao da migracao'"
-            foreach ($e in (Todos "v1.0/users/$upn/events?`$filter=$f&`$select=subject,start,end&`$top=50")) {
+            $evs = @((Graph GET "v1.0/users/$upn/events?`$top=500&`$select=subject,start,end" -Tentativas 2).value |
+                     Where-Object { [string]$_.subject -eq "Reuniao de validacao da migracao" })
+            foreach ($e in $evs) {
                 $it = Item-Kit "Reunião" $e.subject
                 $it.Pasta = "Calendário"; $it.Data = ParaData $e.start.dateTime; $it.Fim = ParaData $e.end.dateTime
                 $kit.Add($it)
             }
-            $f = Url "surname eq 'Validacao'"
-            foreach ($c in (Todos "v1.0/users/$upn/contacts?`$filter=$f&`$select=displayName,companyName,emailAddresses&`$top=50")) {
+            $cts = @((Graph GET "v1.0/users/$upn/contacts?`$top=1000&`$select=displayName,surname,companyName,emailAddresses" -Tentativas 2).value |
+                     Where-Object { [string]$_.surname -eq "Validacao" -or [string]$_.displayName -like "*Validacao*" })
+            foreach ($c in $cts) {
                 $it = Item-Kit "Contato" $c.displayName
                 $it.Pasta = "Contatos"; $it.Email = (@($c.emailAddresses | ForEach-Object { $_.address }) -join ", ")
                 $kit.Add($it)
