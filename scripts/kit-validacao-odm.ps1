@@ -880,7 +880,7 @@ function Comparar($p) {
             if ($d.Kit) { foreach ($x in $d.Kit) { $k = $x.Tipo + "|" + $x.Chave; if (-not $gd.ContainsKey($k)) { $gd[$k] = @() }; $gd[$k] += $x } }
             foreach ($grupo in ($o.Kit | Group-Object { $_.Tipo + "|" + $_.Chave } | Sort-Object Name)) {
                 $a = $grupo.Group[0]; $qo = $grupo.Count
-                $lista = if ($gd.ContainsKey($grupo.Name)) { @($gd[$grupo.Name]) } else { @() }
+                $lista = @(if ($gd.ContainsKey($grupo.Name)) { $gd[$grupo.Name] })
                 $rot = "{0}: {1}" -f $a.Tipo, $a.Chave
                 if (-not $lista.Count) {
                     $s = if ($null -eq $d.Kit) { "sem caixa no destino" } else { "não chegou no destino" }
@@ -974,7 +974,7 @@ function Fase([string]$n) {
     $linhas = @($script:linhasVal | Where-Object { $_.Conta -eq $n })
     $ld     = @($linhas | Where-Object { $_.Dados })
     $sinais = @($linhas | Where-Object { $_.Sinal })
-    $base   = if ($sinais.Count) { $sinais } else { $ld }
+    $base   = @(if ($sinais.Count) { $sinais } else { $ld })
     if (-not $base.Count) { $fase = "Só pré-requisitos" }
     elseif (-not @($base | Where-Object { $_.Nivel -eq "OK" }).Count) {
         $fase = "Antes da migração"
