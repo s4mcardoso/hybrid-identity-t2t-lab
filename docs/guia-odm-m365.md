@@ -98,6 +98,17 @@ A coluna **Source Type** deve mostrar o tipo da conta (por exemplo, *Mailbox-Ena
 
 Para lembrar: Match, o ODM descobre os pares; Map, você diz os pares. Em projeto é comum usar os dois: Match para a maioria e Map para o que sobrou ou casou errado.
 
+**Qual vou usar mais (contas):**
+
+| Situação do projeto | O que usar |
+|---|---|
+| Os dois lados têm um atributo em comum confiável (immutableId, employeeId, prefixo do UPN) | **Match Selected** na onda inteira. É o caso mais comum |
+| Algumas contas não casaram ou casaram errado | **Map from File** só para essas, depois do Match |
+| O UPN muda entre os tenants (fusão com padrão de nome novo) ou o cliente aprova a lista conta por conta | **Map from File** como regra, com o CSV da onda |
+| Não existe nenhum atributo em comum | **Map from File** para tudo |
+
+Na prática: Match para a maioria das contas e Map para as exceções.
+
 ### Match Selected
 
 ![Atributos do Match](img/53-odm-match-atributos.png)
@@ -222,6 +233,17 @@ Se a origem não usa rótulos com criptografia, registre que verificou e siga se
 5. Só então migrar o conteúdo com a opção de rótulos marcada: **Process emails and calendar items sensitivity labels** no e-mail, e a opção equivalente no OneDrive, no SharePoint e no Teams.
 
 ![Rótulos descobertos na origem](img/68-labels-descobertos.png)
+
+### Match Selected ou Match from File (rótulos)
+
+| Opção | Como funciona | Quando usar |
+|---|---|---|
+| **Match Selected** | Seleciona os rótulos da origem e escolhe o par no destino na tela | Poucos rótulos com equivalência óbvia, testes, lab |
+| **Match from File** | Importa um CSV com os pares origem e destino | Quando o time de segurança do cliente define a tabela de equivalência, ou quando são muitos rótulos e sub-rótulos |
+
+**Qual vou usar mais:** em cliente, o **Match from File**. A equivalência entre rótulos é uma decisão de segurança e compliance, não do migrador: o cliente aprova a tabela, ela fica como evidência no projeto, e o mesmo arquivo serve para refazer o Match se algo for desfeito. O **Match Selected** fica para empresas com poucos rótulos e nomes iguais nos dois lados, e para testes.
+
+O botão **Match Selected** só fica ativo com pelo menos um rótulo marcado na lista.
 
 No lab, a descoberta achou 3 rótulos ativos na origem: *Confidential - Finance*, *Highly Confidential* e *Project - Falcon*. A coluna Target Label fica vazia até o Match.
 
