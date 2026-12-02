@@ -13,14 +13,15 @@
         [3]  Consentimentos opcionais    PowerApps.Apps.Update (origem) e UserManagement.Users.Apply (destino)
         [4]  Verificar                   tudo o que o ODM precisa, com resumo Origem x Destino (só leitura)
         [5]  Ambientes                   tipo, Dataverse e alertas para a migração (só leitura)
+        [6]  Diagnóstico BAP             metadados que a BAP devolve para um ambiente, com JSON (só leitura)
       POPULAR O LAB
-        [6]  Usuários de teste           criar e remover em lote (cloud-only)
-        [7]  Grupos e Teams do piloto    Team, grupo do Microsoft 365 e grupo de segurança
+        [7]  Usuários de teste           criar e remover em lote (cloud-only)
+        [8]  Grupos e Teams do piloto    Team, grupo do Microsoft 365 e grupo de segurança
       SENHAS
-        [8]  Nuvem                       todas as contas de nuvem, com nível de risco e alerta
-        [9]  AD local                    rodar no controlador de domínio
+        [9]  Nuvem                       todas as contas de nuvem, com nível de risco e alerta
+        [10] AD local                    rodar no controlador de domínio
       VALIDAR A MIGRAÇÃO
-        [10] Kit de validação            conteúdo conhecido, OneDrive e relatório HTML
+        [11] Kit de validação            conteúdo conhecido, OneDrive e relatório HTML
 
     Regras que valem para todas as opções:
       - Todo login confere se caiu no tenant certo antes de qualquer mudança.
@@ -469,7 +470,7 @@ function Diagnosticar-Tenant([string]$Tenant) {
     $sobras = @(Todos ("v1.0/applications?`$filter=" + (Url "startswith(displayName,'Kit-Validacao-ODM')") + "&`$select=displayName,createdDateTime"))
     if ($sobras.Count) {
         foreach ($s in $sobras) { Aviso ("app temporário do kit ficou no tenant: {0} (criado em {1})" -f $s.displayName, (Dt $s.createdDateTime)) }
-        Info "o kit de validação (opção [10]) oferece apagar na próxima execução, ou apague em Entra ID > App registrations."
+        Info "o kit de validação (opção [11]) oferece apagar na próxima execução, ou apague em Entra ID > App registrations."
     } else { Ok "nenhum app temporário esquecido" }
 
     Desconectar
@@ -1071,7 +1072,13 @@ function Invoke-PPAmbientes {
         switch ($a.Tipo) {
             "Developer" { Ok "$n : Developer. No destino o ODM recria como Developer, com o owner mapeado." }
             "Trial"     { Aviso "$n : Trial. No destino precisa virar Production ou Sandbox, que exigem capacidade de Dataverse." }
-            "Default"   { Info "$n : Default. No destino vira Production ou Sandbox com outro nome (cada tenant tem um só Default)." }
+            "Default"   {
+                Info "$n : Default. No destino vira Production ou Sandbox com outro nome (cada tenant tem um só Default)."
+                if ($a.Dataverse -eq "Não" -and $t -eq $script:Destino) {
+                    Aviso "$n : Default do DESTINO sem Dataverse. Com app model-driven no escopo, o Validate do ODM falha com"
+                    Aviso "  '() BAP returned unusable environment metadata' (o ODM lê o catálogo deste ambiente). Ver a opção [6]."
+                }
+            }
             "Production" { Info "$n : Production. O destino precisa de 1 GB de capacidade de banco livre." }
             "Sandbox"   { Info "$n : Sandbox. O destino precisa de 1 GB de capacidade de banco livre." }
         }
@@ -1086,6 +1093,104 @@ function Invoke-PPAmbientes {
         Write-Host ("https://admin.powerplatform.microsoft.com/environments/environment/{0}/hub" -f $a.Id) -ForegroundColor DarkCyan
     }
     try { Remove-PowerAppsAccount -ErrorAction SilentlyContinue | Out-Null } catch { }
+}
+
+# ================================================================== diagnóstico BAP
+# Lê, sem alterar nada, o que a API administrativa do Power Platform (BAP) devolve
+# para um ambiente, com a mesma conta que o ODM usa. Nasceu da investigação do erro
+# "() BAP returned unusable environment metadata" no Validate do lab, cuja causa era
+# o ambiente Default do DESTINO sem Dataverse.
+function Invoke-PPDiagnosticoBAP {
+    Titulo "POWER PLATFORM · DIAGNÓSTICO BAP" "Metadados que a BAP devolve para um ambiente, com JSON completo (só leitura)"
+    $t = @(Escolher-Tenants -Unico)[0]
+    Garantir-Modulo "Microsoft.PowerApps.Administration.PowerShell"
+    $tid = TenantId-DoDominio $t
+    Campo "Tenant" $t
+    Campo "ID do tenant" $tid
+    Info "entre com a conta de serviço ($($script:ContaServico)@$t) para ver o mesmo que o ODM vê."
+    Tentar-Login "Power Platform" { Add-PowerAppsAccount -Endpoint prod -TenantID $tid -ErrorAction Stop | Out-Null }
+
+    try {
+        $envs = @(Get-AdminPowerAppEnvironment -ErrorAction Stop -WarningAction SilentlyContinue)
+        if (-not $envs.Count) { Encerrar "Nenhum ambiente visível. A conta precisa ser Power Platform Administrator neste tenant." }
+
+        # O ODM lê o catálogo do Default do destino para conferir dependências da Microsoft
+        Etapa "Ambiente Default"
+        $padrao = @($envs | Where-Object { $_.Internal.properties.isDefault -or $_.Internal.properties.environmentSku -eq "Default" })[0]
+        if ($padrao) {
+            $temDv = [bool]$padrao.Internal.properties.linkedEnvironmentMetadata.instanceUrl
+            if ($temDv) { Ok "$($padrao.DisplayName): Default com Dataverse." }
+            elseif ($t -eq $script:Destino) {
+                Aviso "$($padrao.DisplayName): Default do DESTINO sem Dataverse."
+                Aviso "foi a causa do erro '() BAP returned unusable environment metadata' no lab, em soluções com app model-driven."
+                Info "correção: admin center > ambiente Default > Add Dataverse (irreversível: no cliente, só com aprovação),"
+                Info "System Administrator da conta de serviço nele, Discover All Contents com Discover Target e Validate de novo."
+            }
+            else { Info "$($padrao.DisplayName): Default da origem sem Dataverse. Normal: fica fora do escopo na maioria dos projetos." }
+        }
+
+        $lista = foreach ($e in $envs) {
+            $p = $e.Internal.properties
+            [pscustomobject]@{
+                Nome      = $e.DisplayName
+                Tipo      = [string]$p.environmentSku
+                Dataverse = $(if ($p.linkedEnvironmentMetadata.instanceUrl) { "Sim" } else { "Não" })
+                Id        = $e.EnvironmentName
+            }
+        }
+        $escolhidos = @(Escolher-Lista @($lista | Sort-Object Nome) "Ambientes para o diagnóstico da BAP" -Varios)
+        if (-not $escolhidos.Count) { Encerrar "Nenhum ambiente escolhido." }
+
+        $pasta = Join-Path $script:Raiz "diagnosticos"
+        New-Item -ItemType Directory -Path $pasta -Force | Out-Null
+
+        foreach ($sel in $escolhidos) {
+            $e = @($envs | Where-Object { $_.EnvironmentName -eq $sel.Id })[0]
+            $p = $e.Internal.properties
+            $lm = $p.linkedEnvironmentMetadata
+            Etapa "$($e.DisplayName)"
+            $campos = [ordered]@{
+                "displayName"                  = $p.displayName
+                "environmentSku"               = $p.environmentSku
+                "provisioningState"            = $p.provisioningState
+                "isDefault"                    = $p.isDefault
+                "azureRegion"                  = $p.azureRegion
+                "createdBy.displayName"        = $p.createdBy.displayName
+                "governance.protectionLevel"   = $p.governanceConfiguration.protectionLevel
+                "states.management"            = $p.states.management.id
+                "states.runtime"               = $p.states.runtime.id
+                "dataverse.uniqueName"         = $lm.uniqueName
+                "dataverse.domainName"         = $lm.domainName
+                "dataverse.instanceUrl"        = $lm.instanceUrl
+                "dataverse.instanceApiUrl"     = $lm.instanceApiUrl
+                "dataverse.version"            = $lm.version
+                "dataverse.instanceState"      = $lm.instanceState
+                "dataverse.backgroundOpsState" = $lm.backgroundOperationsState
+            }
+            $vazios = 0
+            foreach ($c in $campos.GetEnumerator()) {
+                if ($null -eq $c.Value -or "$($c.Value)" -eq "") { Campo $c.Key "VAZIO" "Red"; $vazios++ }
+                else { Campo $c.Key ([string]$c.Value) }
+            }
+
+            Write-Host ""
+            if (-not $lm.instanceUrl) { Aviso "sem Dataverse: o ODM não migra este ambiente sem a remediação 'Create Dataverse if missing'." }
+            if (-not $p.createdBy.displayName) { Info "createdBy sem nome: comum em ambiente Developer. No lab não atrapalhou: o ODM mapeia o dono pelo ID." }
+            if ($p.governanceConfiguration.protectionLevel -ne "Standard" -and $p.environmentSku -eq "Developer") {
+                Aviso "Developer sem Managed Environments: não gerenciados são suspensos e depois excluídos pela Microsoft."
+            }
+            if ($vazios -eq 0) { Ok "nenhum campo principal vazio." }
+            else { Aviso "$vazios campo(s) vazio(s): compare com o JSON de um ambiente que valida sem erro." }
+
+            $arq = Join-Path $pasta ("bap-{0}-{1}.json" -f (($e.DisplayName -replace '[^\w\-]', '_')), (Get-Date -Format "yyyyMMdd-HHmmss"))
+            $e.Internal | ConvertTo-Json -Depth 12 | Out-File -FilePath $arq -Encoding utf8
+            Info "JSON completo: $arq"
+        }
+        Info "o JSON tem o tenant e IDs internos: trate como dado do cliente (não anexe em chamado público)."
+    }
+    finally {
+        try { Remove-PowerAppsAccount -ErrorAction SilentlyContinue | Out-Null } catch { }
+    }
 }
 
 
@@ -1325,7 +1430,7 @@ function Senhas-NuvemTenant([string]$Tenant) {
     foreach ($u in (Listar-Usuarios)) {
         $upn = $u.userPrincipalName
         if ($u.userType -ne "Member" -or $upn -like "*#EXT#*") { $fora += [pscustomobject]@{ Usuario = $upn; Motivo = "convidado: a senha fica no tenant de origem dele" }; continue }
-        if ($u.onPremisesSyncEnabled) { $fora += [pscustomobject]@{ Usuario = $upn; Motivo = "sincronizado do AD: trocar no AD (opção [9], no DC)" }; continue }
+        if ($u.onPremisesSyncEnabled) { $fora += [pscustomobject]@{ Usuario = $upn; Motivo = "sincronizado do AD: trocar no AD (opção [10], no DC)" }; continue }
         $nivel = "Comum"; $alertas = @()
         $roles = [string]$admins[$u.id]
         if ($roles) { $nivel = "Admin"; $alertas += "roles: $roles" }
@@ -3204,11 +3309,12 @@ $acoes = [ordered]@{
     "3"  = @{ Secao = "POWER PLATFORM";     Rotulo = "Consentimentos opcionais";    Desc = "remediação (origem) e usuários no Dataverse (destino)";    Acao = { Invoke-PPConsents } }
     "4"  = @{ Secao = "POWER PLATFORM";     Rotulo = "Verificar";                   Desc = "tudo o que o ODM precisa, com resumo final (só leitura)";  Acao = { Invoke-PPVerificar } }
     "5"  = @{ Secao = "POWER PLATFORM";     Rotulo = "Ambientes";                   Desc = "tipo, Dataverse e alertas para a migração";                Acao = { Invoke-PPAmbientes } }
-    "6"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Usuários de teste";           Desc = "criar e remover em lote (cloud-only)";                     Acao = { Invoke-Usuarios } }
-    "7"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Grupos e Teams do piloto";    Desc = "Team, grupo do Microsoft 365 e grupo de segurança";        Acao = { Invoke-GruposTeams } }
-    "8"  = @{ Secao = "SENHAS";             Rotulo = "Nuvem";                       Desc = "todas as contas de nuvem, com alerta nas críticas";        Acao = { Invoke-SenhasNuvem } }
-    "9"  = @{ Secao = "SENHAS";             Rotulo = "AD local";                    Desc = "rodar no controlador de domínio";                          Acao = { Invoke-SenhasAD } }
-    "10" = @{ Secao = "VALIDAR A MIGRAÇÃO"; Rotulo = "Kit de validação";            Desc = "conteúdo conhecido, OneDrive e relatório HTML";            Acao = { Invoke-KitValidacao -Tenant $script:Origem -TenantDestino $script:Destino -Simular:$script:Simular } }
+    "6"  = @{ Secao = "POWER PLATFORM";     Rotulo = "Diagnóstico BAP";             Desc = "metadados de um ambiente na BAP, com JSON (só leitura)";   Acao = { Invoke-PPDiagnosticoBAP } }
+    "7"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Usuários de teste";           Desc = "criar e remover em lote (cloud-only)";                     Acao = { Invoke-Usuarios } }
+    "8"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Grupos e Teams do piloto";    Desc = "Team, grupo do Microsoft 365 e grupo de segurança";        Acao = { Invoke-GruposTeams } }
+    "9"  = @{ Secao = "SENHAS";             Rotulo = "Nuvem";                       Desc = "todas as contas de nuvem, com alerta nas críticas";        Acao = { Invoke-SenhasNuvem } }
+    "10" = @{ Secao = "SENHAS";             Rotulo = "AD local";                    Desc = "rodar no controlador de domínio";                          Acao = { Invoke-SenhasAD } }
+    "11" = @{ Secao = "VALIDAR A MIGRAÇÃO"; Rotulo = "Kit de validação";            Desc = "conteúdo conhecido, OneDrive e relatório HTML";            Acao = { Invoke-KitValidacao -Tenant $script:Origem -TenantDestino $script:Destino -Simular:$script:Simular } }
 }
 
 function Mostrar-Menu {

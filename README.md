@@ -1046,7 +1046,7 @@ O maior obstáculo foi o erro *"() BAP returned unusable environment metadata"* 
 
 ![Validate depois da correção: dependências encontradas no destino](docs/cenario-1-carve-out/img/pp-05-validate-dependencias-ok.png)
 
-Scripts usados nesta fase: o [ODM Lab Toolkit](scripts/odm-lab-toolkit/) (preparação e conferência da conta de serviço, consentimentos e ambientes) e o [`diagnostico-bap.ps1`](scripts/diagnostico-bap.ps1) (leitura dos metadados que a BAP devolve para um ambiente).
+Para esta fase usei o [ODM Lab Toolkit](scripts/odm-lab-toolkit/): preparação e conferência da conta de serviço, consentimentos, ambientes e o diagnóstico da BAP (opção 6), que nasceu dessa investigação e já avisa quando o Default do destino está sem Dataverse.
 
 #### Cutover
 

@@ -14,12 +14,13 @@ Nasceu do meu lab ([Entra Connect + Quest ODM no VMware](../../README.md)) para 
 | 2. Power Platform: Preparar | Service principal "Power Platform API", conta de serviço `svc-odm-pp`, licença (com opção de liberar uma de usuário de demonstração) e as roles Power Platform Administrator e Privileged Role Administrator | Sim |
 | 3. Power Platform: Consentimentos opcionais | Confere e concede `PowerApps.Apps.Update` (origem, para a remediação automática) e `UserManagement.Users.Apply` (destino, para criar no Dataverse os usuários de co-owners e compartilhamentos) | Sim |
 | 4. Power Platform: Verificar | Confere tudo o que o ODM precisa nos dois tenants, com resumo Origem x Destino | Não |
-| 5. Power Platform: Ambientes | Lista os ambientes com tipo, Dataverse e estado, e avisa o que pode travar a migração (Trial, sem Dataverse, capacidade) | Não |
-| 6. Usuários de teste | Cria e remove usuários cloud-only em lote, com prefixo e numeração | Sim |
-| 7. Grupos e Teams do piloto | Team privado (mensagem e arquivo), grupo do Microsoft 365 sem Team (conversa e arquivo) e grupo de segurança | Sim |
-| 8. Senhas: Nuvem | Padroniza a senha das contas de nuvem, com nível de risco e alerta em cada uma | Sim |
-| 9. Senhas: AD local | Padroniza a senha no AD (rodar no controlador de domínio) | Sim |
-| 10. Kit de validação | Cria conteúdo conhecido nas contas de teste e valida a migração em 6 camadas, com relatório HTML | Depende do modo |
+| 5. Power Platform: Ambientes | Lista os ambientes com tipo, Dataverse e estado, e avisa o que pode travar a migração (Trial, sem Dataverse, capacidade, Default do destino sem Dataverse) | Não |
+| 6. Power Platform: Diagnóstico BAP | Mostra o que a API administrativa do Power Platform (BAP) devolve para os ambientes escolhidos, marca os campos vazios, confere se o Default do destino tem Dataverse e salva o JSON completo em `.\diagnosticos` | Não |
+| 7. Usuários de teste | Cria e remove usuários cloud-only em lote, com prefixo e numeração | Sim |
+| 8. Grupos e Teams do piloto | Team privado (mensagem e arquivo), grupo do Microsoft 365 sem Team (conversa e arquivo) e grupo de segurança | Sim |
+| 9. Senhas: Nuvem | Padroniza a senha das contas de nuvem, com nível de risco e alerta em cada uma | Sim |
+| 10. Senhas: AD local | Padroniza a senha no AD (rodar no controlador de domínio) | Sim |
+| 11. Kit de validação | Cria conteúdo conhecido nas contas de teste e valida a migração em 6 camadas, com relatório HTML | Depende do modo |
 
 Na primeira execução sem `-Origem` e `-Destino`, o toolkit pergunta os dois tenants. A tecla `T` no menu troca os tenants a qualquer momento.
 
@@ -70,11 +71,11 @@ Unblock-File .\odm-lab-toolkit.ps1
 
 Se a política de execução bloquear: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
-Os módulos `Microsoft.Graph.Authentication` e `Microsoft.PowerApps.Administration.PowerShell` são instalados na primeira vez que forem necessários. A opção 9 usa o módulo `ActiveDirectory` do controlador de domínio.
+Os módulos `Microsoft.Graph.Authentication` e `Microsoft.PowerApps.Administration.PowerShell` são instalados na primeira vez que forem necessários. A opção 10 usa o módulo `ActiveDirectory` do controlador de domínio.
 
 ## Estrutura
 
-Um arquivo só, `odm-lab-toolkit.ps1`, dividido em seções: configuração, funções comuns, diagnóstico, Power Platform, usuários, senhas, grupos e Teams, kit de validação e menu. O kit roda dentro de uma função, então as funções internas dele não se misturam com as do toolkit. A pasta `logs` é criada na primeira execução, ao lado do script.
+Um arquivo só, `odm-lab-toolkit.ps1`, dividido em seções: configuração, funções comuns, diagnóstico, Power Platform, usuários, senhas, grupos e Teams, kit de validação e menu. O kit roda dentro de uma função, então as funções internas dele não se misturam com as do toolkit. As pastas `logs` e `diagnosticos` são criadas na primeira execução, ao lado do script, e ficam fora do Git (`.gitignore`). O JSON do diagnóstico tem o ID do tenant e IDs internos: trate como dado do cliente.
 
 ## O que continua manual no Power Platform
 
@@ -88,8 +89,9 @@ Um arquivo só, `odm-lab-toolkit.ps1`, dividido em seções: configuração, fun
 - Tenant Developer costuma estar com as licenças todas distribuídas. Conta de serviço precisa de licença prevista no planejamento.
 - Usuário sincronizado do AD tem a senha controlada pelo Password Hash Sync: trocar na nuvem não adianta.
 - Senha da conta delegada definida antes do consentimento, porque trocar depois obriga a reconceder no ODM.
+- O Default do **destino** sem Dataverse quebra o Validate de soluções com app model-driven. As opções 5 e 6 avisam quando encontram isso.
 
 ## Ver também
 
 - [Guia ODM M365: Power Platform](../../docs/cenario-1-carve-out/guia-odm-power-platform.md), onde o toolkit aparece nos pré-requisitos.
-- [`diagnostico-bap.ps1`](../diagnostico-bap.ps1): leitura dos metadados que a BAP devolve para um ambiente, usada na investigação do erro do Validate.
+- [Passo 7 do guia](../../docs/cenario-1-carve-out/guia-odm-power-platform.md#passo-7-validate-): a investigação do erro *"() BAP returned unusable environment metadata"* que deu origem à opção 6.

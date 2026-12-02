@@ -480,7 +480,7 @@ Observações do lab que orientaram as hipóteses:
 |---|---|---|---|---|
 | H1 | Falha transitória da API | Repetir o Validate | 1 min | ❌ Descartada (18:30) |
 | H2 | Ambiente Developer não gerenciado | Managed Environments + rediscovery + Validate | 10 min | ❌ Descartada (19:25); warning de unmanaged sumiu, erro ficou |
-| H3 | Metadados do ambiente de **origem** incompletos na BAP | Script [`diagnostico-bap.ps1`](../../scripts/diagnostico-bap.ps1) (só leitura) com a conta `svc-odm-pp` | 5 min | ⚠️ **Achado**: Dataverse, estados e governança completos, mas `createdBy` e `usedBy` (Teste Nexus 1) vêm com **displayName, email e userPrincipalName vazios**, só com o ID. Em ambiente Developer o ODM usa o dono para o mapeamento no destino, e um nome vazio explicaria o `()` da mensagem. ❌ **Descartada (01/12, 11:49)**: o Provision mapeou o dono pelo ID sem problema |
+| H3 | Metadados do ambiente de **origem** incompletos na BAP Leitura dos metadados da BAP (só leitura) com a conta `svc-odm-pp`, hoje a opção **[6] Diagnóstico BAP** do [ODM Lab Toolkit](../../scripts/odm-lab-toolkit/) | 5 min | ⚠️ **Achado**: Dataverse, estados e governança completos, mas `createdBy` e `usedBy` (Teste Nexus 1) vêm com **displayName, email e userPrincipalName vazios**, só com o ID. Em ambiente Developer o ODM usa o dono para o mapeamento no destino, e um nome vazio explicaria o `()` da mensagem. ❌ **Descartada (01/12, 11:49)**: o Provision mapeou o dono pelo ID sem problema |
 | H4 | A checagem de dependências consulta o ambiente de **destino**, que ainda não existe (`()` = ID vazio) | Remediate e depois Provision + Validate | 15 min, reversível | ❌ **Descartada (01/12, 12:25)**: com o ambiente provisionado e rediscovery, o erro continuou nas mesmas 2 soluções. Parecia forte porque o Remediate tinha apontado 2 dependências Dynamics CRM na `LabT2T` com o pedido de *garantir que o ambiente de destino tenha essas soluções* |
 | H5 | Problema específico de ambiente do Developer Plan | Exportar a `Lab T2T` para um ambiente Trial e validar lá | 30 min | Não foi necessário testar |
 | H6 | Defeito do ODM | Chamado na Quest com Copy Diagnostics | Espera do suporte | Não foi necessário: a causa foi encontrada antes |
@@ -498,7 +498,7 @@ Evidências coletadas no caminho (H3):
 
 **Conferência do dono no Entra (origem):** `Get-MgUser` com o ID do `createdBy` retornou DisplayName *Teste Nexus 1*, o UPN `teste.nexus1@<tenant-origem>`, AccountEnabled True, **OnPremisesSyncEnabled True** (usuário sincronizado do AD local pelo Entra Connect) e UsageLocation BR. O usuário está completo no Entra; quem não tinha a identidade era o registro do ambiente na BAP.
 
-> 💡 **Dica:** `Get-AdminPowerAppEnvironment` devolve o objeto bruto da BAP na propriedade `.Internal`. Exportar com `ConvertTo-Json -Depth 12` é a forma mais rápida de ver o que uma ferramenta de terceiros recebe da Microsoft.
+> 💡 **Dica:** `Get-AdminPowerAppEnvironment` devolve o objeto bruto da BAP na propriedade `.Internal`. Exportar com `ConvertTo-Json -Depth 12` é a forma mais rápida de ver o que uma ferramenta de terceiros recebe da Microsoft. A opção **[6] Diagnóstico BAP** do toolkit faz isso para os ambientes escolhidos, marca os campos vazios e salva o JSON.
 
 **Validate depois de Remediate, Provision e rediscovery (01/12, 12:25):**
 - ✅ *Validated 2 flows in environment 'LAB-Financeiro'* (sem issues) e *All standalone components are validated*: o Fluxo Solto foi resolvido pela remediação.
@@ -536,7 +536,7 @@ Depois: conferir que a conta delegada ficou como System Administrator no Default
 - Warning "inofensivo" em discovery pode ser a causa de erro em outra etapa. Reavaliar quando surgir erro sem explicação.
 - Mudar uma coisa por vez e registrar o resultado de cada teste: 7 hipóteses, cada uma descartada ou confirmada com evidência.
 - Num cliente, a ordem certa é chamado na Quest primeiro; mudanças irreversíveis (como Dataverse no Default) só com aprovação.
-- No assessment de um cliente, conferir se o **Default do destino tem Dataverse** quando houver apps model-driven no escopo. É um pré-requisito que a documentação não cita.
+- No assessment de um cliente, conferir se o **Default do destino tem Dataverse** quando houver apps model-driven no escopo. É um pré-requisito que a documentação não cita. As opções **[5] Ambientes** e **[6] Diagnóstico BAP** do [ODM Lab Toolkit](../../scripts/odm-lab-toolkit/) avisam quando ele falta.
 
 ### Passo 8: Remediate (opcional) ✅
 Altera a **origem** (exige aceite). Exige a role **Migration Power Platform Remediator** no ODM. Em empresa, só com aprovação do dono do ambiente. Validar de novo depois.
