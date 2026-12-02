@@ -2,7 +2,7 @@
 
 Anotações que fiz enquanto montava o workflow `Acme para Nexus - SID History` no laboratório. Complementa o [guia do template](guia-template-directory-sync.md).
 
-[Voltar ao README](../README.md)
+[Voltar ao README](../../README.md)
 
 ---
 

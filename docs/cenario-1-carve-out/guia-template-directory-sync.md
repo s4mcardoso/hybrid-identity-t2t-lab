@@ -2,7 +2,7 @@
 
 Anotações que fiz enquanto montava o template `Local to Local SID History Sync` no laboratório. A ideia é ter um lugar para consultar o que cada opção faz e em que situação usar.
 
-[Voltar ao README](../README.md)
+[Voltar ao README](../../README.md)
 
 ---
 

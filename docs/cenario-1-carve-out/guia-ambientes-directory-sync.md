@@ -2,7 +2,7 @@
 
 Anotações sobre as abas de configuração de um ambiente local (*Environments > selecionar o ambiente > Settings*). Complementa os guias do [template](guia-template-directory-sync.md) e do [workflow](guia-workflow-directory-sync.md).
 
-[Voltar ao README](../README.md)
+[Voltar ao README](../../README.md)
 
 ---
 

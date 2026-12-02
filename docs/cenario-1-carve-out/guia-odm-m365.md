@@ -1,6 +1,6 @@
 # Guia de consulta: Quest ODM M365 (contas e conteúdo)
 
-Anotações do piloto de migração de contas, e-mail e OneDrive entre o Tenant Origem e o Tenant B, para consultar depois. O passo a passo com os problemas está no [README](../README.md#fase-12-piloto-do-odm-m365-preparação-discovery-e-match).
+Anotações do piloto de migração de contas, e-mail e OneDrive entre o Tenant Origem e o Tenant B, para consultar depois. O passo a passo com os problemas está no [README](../../README.md#fase-12-piloto-do-odm-m365-preparação-discovery-e-match).
 
 ---
 
@@ -268,7 +268,7 @@ No lab, a descoberta achou 3 rótulos ativos na origem: *Confidential - Finance*
 
 ## 7. Antes de migrar: a foto do destino
 
-Antes da primeira migração rodei o modo de validação do [kit](../scripts/kit-validacao-odm.ps1) (opção 4). Ele só lê os dois tenants e compara seis camadas: conta, caixa, pastas, itens do kit, uma amostra de e-mails reais e o OneDrive.
+Antes da primeira migração rodei o modo de validação do [kit](../../scripts/kit-validacao-odm.ps1) (opção 4). Ele só lê os dois tenants e compara seis camadas: conta, caixa, pastas, itens do kit, uma amostra de e-mails reais e o OneDrive.
 
 ![Validação antes da migração](img/57-validacao-antes.png)
 

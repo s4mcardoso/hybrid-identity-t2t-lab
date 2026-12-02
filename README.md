@@ -12,6 +12,15 @@ Projeto de estudo pessoal. Montei do zero um ambiente com duas florestas Active 
 > **Este é um laboratório fictício, criado exclusivamente para fins de estudo.**
 > As empresas Acme e Nexus, os domínios `acme.lab` e `nexus.lab`, os servidores, os usuários e o cenário de cisão empresarial são inventados. Eles não representam nenhuma empresa, cliente ou projeto real. Todo o ambiente roda em máquinas virtuais isoladas, ligadas a tenants Microsoft 365 de teste.
 
+## Cenários
+
+O mesmo ambiente vai simular os dois tipos de projeto mais comuns em migração tenant-to-tenant:
+
+| Cenário | O que simula | Status | Documentação |
+|---|---|---|---|
+| 1. Carve-out (Acme → Nexus) | A Nexus sai do grupo e ganha um tenant próprio | ✅ Identidade, Directory Sync com SID History e Power Platform concluídos. E-mail e OneDrive do piloto em andamento | Este README e [`docs/cenario-1-carve-out/`](docs/cenario-1-carve-out/) |
+| 2. Fusão (Nexus → Acme) | As duas empresas passam a usar um tenant só | 🔜 Planejado | Em breve |
+
 ---
 
 ## Resumo
@@ -20,17 +29,19 @@ Projeto de estudo pessoal. Montei do zero um ambiente com duas florestas Active 
 |---|---|
 | **O que montei** | 6 servidores Windows Server 2022, 2 florestas Active Directory e 2 tenants Microsoft 365, simulando a separação de uma empresa de um grupo. |
 | **O problema** | Sincronizar a mesma floresta para dois tenants ao mesmo tempo, com o mesmo identificador para cada usuário nos dois lados. Sem isso, a migração gera contas duplicadas. |
-| **Resultado** | Os 10 usuários da Nexus com o mesmo `immutableId` nos dois tenants, conferido por script, regras de sincronização próprias, onze problemas resolvidos e documentados, os agentes do Quest Directory Sync conectados nas duas florestas e um usuário migrado da Acme para a Nexus com SID History, acessando a pasta antiga sem nenhuma mudança de permissão. |
+| **Resultado** | Os 10 usuários da Nexus com o mesmo `immutableId` nos dois tenants, conferido por script, regras de sincronização próprias, onze problemas resolvidos e documentados, os agentes do Quest Directory Sync conectados nas duas florestas um usuário migrado da Acme para a Nexus com SID History, acessando a pasta antiga sem nenhuma mudança de permissão, e um ambiente do Power Platform migrado de ponta a ponta, do Validate ao cutover. |
 
 ---
 
 ## Sumário
 
+- [Cenários](#cenários)
 - [Por que fiz este laboratório](#por-que-fiz-este-laboratório)
 - [O que pratiquei](#o-que-pratiquei)
 - [Principais desafios](#principais-desafios)
 - [Cenário](#cenário)
 - [Arquitetura](#arquitetura)
+  - [Topologia de coexistência](#topologia-de-coexistência)
 - [Estratégia de identidade](#estratégia-de-identidade)
 - [Pré-requisitos](#pré-requisitos)
 - [Passo a passo](#passo-a-passo)
@@ -70,7 +81,8 @@ O que eu queria aprender:
 | PowerShell | Scripts de conferência no AD, no ADSync e no Microsoft Graph | [Validação](#validação) |
 | Quest On Demand | Ambientes locais e agentes do Directory Sync nas duas florestas, conta de serviço, passphrase de sincronização de senha e conta para SID History | [Fase 8](#fase-8-agentes-do-quest-directory-sync) |
 | Quest ODM M365 | Projeto entre os dois tenants, Discovery por CSV, Match por `immutableId` e Map from File | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) |
-| Automação no Microsoft 365 | Script de kit de validação com app temporário no Graph, permissões de aplicação, modo simulação (`-WhatIf`) e pré-provisionamento de OneDrive | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) |
+| Automação no Microsoft 365 | Script de kit de validação com app temporário no Graph, permissões de aplicação, modo simulação (`-WhatIf`) e pré-provisionamento de OneDrive; um toolkit com menu para preparar e validar os dois tenants | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) e [`scripts/`](scripts/) |
+| Power Platform | Migração de ambiente com Dataverse pelo ODM: Validate, Remediate, Provision, conexões, Migrate, donos, security roles, acesso a app model-driven e cutover | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) |
 | Virtualização | 6 VMs no VMware Workstation, reparo de disco virtual, dimensionamento de RAM e CPU e snapshots automatizados com `vmrun` | [Fase 7](#fase-7-preparação-das-vms-do-quest-odm) |
 
 ---
@@ -90,6 +102,8 @@ Os detalhes de cada um estão em [Resolução de problemas](#resolução-de-prob
 | As duas VMs do Quest ODM não ligavam: "The specified virtual disk needs repair" | Fiz backup das pastas e reparei os discos com o `vmware-vdiskmanager` em vez de recriar as VMs | VMs ligando, disco e domínio conferidos, hardware ajustado para o agente |
 | O export do Entra Connect para o AD falhava em todo ciclo desde 17/11, sem ninguém notar | Li o histórico de Operations, achei a conta de serviço do ODM no Domain Admins e provei o AdminSDHolder com `adminCount` e herança | Conta de serviço tirada da sincronização e export voltando a `success` nos dois servidores |
 | O Discovery do ODM falhou pedindo uma função de diretório que o app da Quest já tinha | Conferi a função nos dois tenants antes de mexer em qualquer coisa e não alterei nada | Era propagação: a tarefa passou sozinha, e um refresh completou os dados das contas |
+| O Validate do Power Platform falhava com *"() BAP returned unusable environment metadata"*, sem artigo na base da Quest | Testei sete hipóteses, uma por vez, com script de leitura dos metadados da BAP | A causa era o ambiente Default do destino sem Dataverse. Depois da correção, as dependências foram encontradas e a solução migrou |
+| Depois do Migrate, tudo parecia certo, mas a conta da migração era dona dos fluxos e dos registros | Conferi o dono de cada fluxo e de cada registro por consulta, não pela tela de sucesso | Donos corrigidos e o alerta documentado, junto com o teste que mostrou que o modo de administração não para fluxos |
 
 ---
 
@@ -110,7 +124,7 @@ O que o laboratório precisava entregar:
 - UPN, `mail` e `proxyAddresses` ajustados no caminho para o Tenant B, já que o domínio `.lab` não existe fora do laboratório.
 - As contas prontas para o Discovery e o mapeamento no Quest ODM.
 
-Ferramentas: Microsoft Entra ID, Microsoft Entra Connect Sync, Active Directory e DNS no Windows Server 2022, PowerShell (módulos `ActiveDirectory`, `ADSync` e `Microsoft.Graph`), VMware Workstation e, na próxima fase, Quest On Demand Migration.
+Ferramentas: Microsoft Entra ID, Microsoft Entra Connect Sync, Active Directory e DNS no Windows Server 2022, PowerShell (módulos `ActiveDirectory`, `ADSync` e `Microsoft.Graph`), VMware Workstation e Quest On Demand Migration (Directory Sync e ODM M365).
 
 ---
 
@@ -165,6 +179,22 @@ Nomes e hardware no VMware. Os arquivos das VMs têm nomes diferentes dos que ap
 | `SRV-ODMAD-Nexus` | `SRV-ODMAD-NOVO.vmx` | `SRV-ODMAD-NEXUS` | 6 GB | 4 |
 
 O host é um notebook com 40 GB de RAM e 4 núcleos (8 threads). Durante a fase do ODM, os dois `SRV-ADC` ficam desligados para sobrar memória.
+
+### Topologia de coexistência
+
+O desenho tem um detalhe que confunde na primeira vez: o `SRV-ADC-Acme` lê **as duas florestas**, e o `SRV-ADC-Nexus` lê só a `nexus.lab`.
+
+| Servidor | Lê | Sincroniza para | Papel no cenário |
+|---|---|---|---|
+| `SRV-ADC-Acme` | `acme.lab` e `nexus.lab` | Tenant Origem | O estado "antes": o grupo inteiro num tenant só (várias florestas, um tenant) |
+| `SRV-ADC-Nexus` | `nexus.lab` | Tenant B | O tenant novo da Nexus, preparado antes da migração |
+
+Durante o projeto, os dois convivem: cada usuário da Nexus existe nos dois tenants com o mesmo `immutableId`. Isso é a **coexistência**, e tem consequências práticas:
+
+- **As contas da Nexus existem só no AD `nexus.lab`.** Os dois tenants recebem a mesma conta por caminhos diferentes.
+- **Senha se troca no AD, não na nuvem.** Com Password Hash Sync, uma senha trocada no `DC02-Nexus` chega aos dois tenants; trocar na nuvem não adianta para conta sincronizada.
+- **O ODM casa as contas em vez de criar.** Como a conta já existe no Tenant B, o Match por `immutableId` liga origem e destino sem duplicar ninguém.
+- **No fim do carve-out**, a floresta `nexus.lab` sai do escopo do `SRV-ADC-Acme`, e a Nexus fica só com o próprio tenant. No cenário de fusão, o caminho será o inverso.
 
 ---
 
@@ -536,7 +566,7 @@ Baixei o instalador **dentro de cada `SRV-ODMAD`**, pelo navegador da própria V
 
 O Edge barrou o `ODMAD_DS_Agent.exe` com o aviso do SmartScreen (*"isn't commonly downloaded"*, *Publisher: Unknown*). O arquivo vem do domínio oficial da Quest, pela página autenticada do portal, então liberei em *... > Keep > Keep anyway*.
 
-<img src="docs/img/15-smartscreen.png" alt="Aviso do SmartScreen para o instalador do agente" width="380">
+<img src="docs/cenario-1-carve-out/img/15-smartscreen.png" alt="Aviso do SmartScreen para o instalador do agente" width="380">
 
 Antes de executar, vale conferir a assinatura:
 
@@ -559,15 +589,15 @@ Algumas telas do instalador:
 
 | Register Agent | Domain and Credentials |
 |---|---|
-| ![Tela Register Agent](docs/img/10-agente-register.png) | ![Tela Domain and Credentials](docs/img/11-agente-dominio.png) |
+| ![Tela Register Agent](docs/cenario-1-carve-out/img/10-agente-register.png) | ![Tela Domain and Credentials](docs/cenario-1-carve-out/img/11-agente-dominio.png) |
 
 | Service Credential | Passphrase for Password Sync |
 |---|---|
-| ![Tela Service Credential](docs/img/12-agente-service-credential.png) | ![Tela da passphrase](docs/img/13-agente-passphrase.png) |
+| ![Tela Service Credential](docs/cenario-1-carve-out/img/12-agente-service-credential.png) | ![Tela da passphrase](docs/cenario-1-carve-out/img/13-agente-passphrase.png) |
 
 Tela de SID History. No agente da Nexus cheguei a preencher a conta da Acme, mas avancei sem clicar em *Add Account*:
 
-![Tela SID History Migration no agente da Nexus](docs/img/14-agente-sid-history.png)
+![Tela SID History Migration no agente da Nexus](docs/cenario-1-carve-out/img/14-agente-sid-history.png)
 
 **A passphrase.** A sincronização de senha moderna da Quest instala um filtro de senha no LSASS dos DCs. Quando o usuário troca a senha, o filtro captura a senha nova e entrega para o agente, que replica para o outro ambiente. A passphrase serve para o agente só aceitar mensagens desse filtro. Por isso ela é definida agora, no agente, e digitada de novo quando o filtro for instalado. Preencher o campo não liga nada: a sincronização de senha só começa quando o filtro for instalado e a função for configurada no portal.
 
@@ -595,11 +625,11 @@ $k = 'HKLM:\SOFTWARE\Quest\On Demand Migration For Active Directory\ODMAD_DS\Age
 Get-Service ODMDirectorySync | Select-Object Status, StartType   # Running / Automatic
 ```
 
-![Serviço do agente rodando na SRV-ODMAD-Acme](docs/img/16-servico-agente.png)
+![Serviço do agente rodando na SRV-ODMAD-Acme](docs/cenario-1-carve-out/img/16-servico-agente.png)
 
 No portal, em *Environments*, os dois ambientes ficaram com **Agents: OK** e **Discovery: Discovered**:
 
-![Ambientes do Directory Sync com os dois agentes OK](docs/img/09-directory-sync-environments.png)
+![Ambientes do Directory Sync com os dois agentes OK](docs/cenario-1-carve-out/img/09-directory-sync-environments.png)
 
 O Discovery roda sozinho a cada 24 horas a partir da primeira leitura. Depois de mudar algo no AD, o botão **DISCOVER** força uma leitura na hora.
 
@@ -640,7 +670,7 @@ Get-ADGroup 'ACME$$$' | Select-Object Name, GroupScope
 
 O nome vai entre aspas simples. Com aspas duplas, o PowerShell tentaria ler `$$` como variável. O grupo fica vazio.
 
-![Grupo ACME$$$ criado como Domain Local](docs/img/17-grupo-acme-sss.png)
+![Grupo ACME$$$ criado como Domain Local](docs/cenario-1-carve-out/img/17-grupo-acme-sss.png)
 
 #### 2. `TcpipClientSupport` no PDC da Acme
 
@@ -666,7 +696,7 @@ Em *Group Policy Management > Forest > Domains > `<domínio>` > Domain Controlle
 
 | Audit account management | Audit directory service access |
 |---|---|
-| ![Audit account management](docs/img/20-auditoria-account-management.png) | ![Audit directory service access](docs/img/21-auditoria-ds-access.png) |
+| ![Audit account management](docs/cenario-1-carve-out/img/20-auditoria-account-management.png) | ![Audit directory service access](docs/cenario-1-carve-out/img/21-auditoria-ds-access.png) |
 
 Fiz o mesmo na `Default Domain Controllers Policy` do `nexus.lab`. Depois, em cada DC:
 
@@ -677,7 +707,7 @@ auditpol /get /category:"Account Management","DS Access"   # Success and Failure
 
 Resultado no DC01: todas as subcategorias de *Account Management* e *DS Access* ficaram com *Success and Failure*.
 
-![auditpol no DC01](docs/img/22-auditpol-dc01.png)
+![auditpol no DC01](docs/cenario-1-carve-out/img/22-auditpol-dc01.png)
 
 > [!NOTE]
 > Na lista da GPO, os nomes aparecem cortados e o primeiro item é *Audit account **logon** events*, que é outra política. Acabei marcando ela também. Não atrapalha: o DC só registra também os eventos de autenticação.
@@ -711,7 +741,7 @@ Usei two-way para poder testar nos dois sentidos. Num projeto real eu criaria s�
 
 | `acme.lab` | `nexus.lab` |
 |---|---|
-| ![Trust no lado da Acme](docs/img/23-trust-acme.png) | ![Trust no lado da Nexus](docs/img/24-trust-nexus.png) |
+| ![Trust no lado da Acme](docs/cenario-1-carve-out/img/23-trust-acme.png) | ![Trust no lado da Nexus](docs/cenario-1-carve-out/img/24-trust-nexus.png) |
 
 Para conferir, o `netdom trust acme.lab /domain:nexus.lab /verify` respondeu só *"The command failed to complete successfully"*, sem motivo. Para verificar os dois lados ele precisa de uma credencial da Nexus (`/UserO:administrator@nexus.lab /PasswordO:*`). O `nltest` testa o canal da trust direto e não precisa disso:
 
@@ -755,7 +785,7 @@ net localgroup Administrators NEXUS\svc-odm /add
 net localgroup Administrators
 ```
 
-![NEXUS\svc-odm no grupo Administrators da Acme](docs/img/25-administrators-acme.png)
+![NEXUS\svc-odm no grupo Administrators da Acme](docs/cenario-1-carve-out/img/25-administrators-acme.png)
 
 #### 7. Pasta de teste na Acme
 
@@ -784,11 +814,11 @@ O SID do `teste.acme1` na Acme é `S-1-5-21-2792967527-818994920-2376679453-1604
 
 #### Template do Directory Sync
 
-Comecei a montar o template `Local to Local SID History Sync` (origem e destino do tipo Local). As opções de cada tela, com o que fazem e quando usar, estão no [guia de consulta do template](docs/guia-template-directory-sync.md).
+Comecei a montar o template `Local to Local SID History Sync` (origem e destino do tipo Local). As opções de cada tela, com o que fazem e quando usar, estão no [guia de consulta do template](docs/cenario-1-carve-out/guia-template-directory-sync.md).
 
-O workflow, com as etapas e as escolhas de cada uma, está no [guia de consulta do workflow](docs/guia-workflow-directory-sync.md).
+O workflow, com as etapas e as escolhas de cada uma, está no [guia de consulta do workflow](docs/cenario-1-carve-out/guia-workflow-directory-sync.md).
 
-As abas de configuração de cada ambiente (escopo de OUs, filtros, senhas, descoberta) estão no [guia de consulta dos ambientes](docs/guia-ambientes-directory-sync.md).
+As abas de configuração de cada ambiente (escopo de OUs, filtros, senhas, descoberta) estão no [guia de consulta dos ambientes](docs/cenario-1-carve-out/guia-ambientes-directory-sync.md).
 
 ---
 
@@ -798,7 +828,7 @@ Com os pré-requisitos prontos, o workflow `Acme para Nexus - SID History` levou
 
 #### Execução
 
-1. Duas execuções em **Test Mode**. A primeira teve um erro no Read da Acme, no backend da Quest, na hora de salvar o controle de USN. A segunda rodou limpa. A análise dos dois logs está no [guia do workflow](docs/guia-workflow-directory-sync.md#8-primeira-execução-em-test-mode).
+1. Duas execuções em **Test Mode**. A primeira teve um erro no Read da Acme, no backend da Quest, na hora de salvar o controle de USN. A segunda rodou limpa. A análise dos dois logs está no [guia do workflow](docs/cenario-1-carve-out/guia-workflow-directory-sync.md#8-primeira-execução-em-test-mode).
 2. Snapshot do DC01 e do DC02.
 3. Execução real, sem erros. Trechos do log:
 
@@ -829,7 +859,7 @@ No `SRV-ODMAD-Nexus`, login como `NEXUS\teste.acme1` com a senha padrão do temp
 - `\\DC01-ACME\Financeiro` abriu normalmente;
 - consegui criar um arquivo novo na pasta, o que confirma a permissão de modificação.
 
-![Acesso à pasta Financeiro com o usuário da Nexus](docs/img/50-validacao-sid-history.png)
+![Acesso à pasta Financeiro com o usuário da Nexus](docs/cenario-1-carve-out/img/50-validacao-sid-history.png)
 
 A pasta só dá permissão para `ACME\teste.acme1`. Quem entrou foi um usuário da Nexus, que leva o SID antigo no `sIDHistory`. Ninguém mexeu na permissão da pasta, e é exatamente esse o papel do SID History numa migração: o usuário muda de domínio e continua acessando os recursos antigos enquanto as permissões são refeitas com calma.
 
@@ -917,7 +947,7 @@ No `SRV-ADC-Nexus` a conferência foi a mesma, com um controle diferente: o `Tes
 
 **Objetivo:** levar três usuários da Nexus (Teste Nexus 1, 2 e 3) do Tenant Origem para o Tenant B com o Quest ODM, usando as contas que o Entra Connect já criou no destino.
 
-As opções de cada tela, com o que fazem e quando usar, estão no [guia de consulta do ODM M365](docs/guia-odm-m365.md).
+As opções de cada tela, com o que fazem e quando usar, estão no [guia de consulta do ODM M365](docs/cenario-1-carve-out/guia-odm-m365.md).
 
 #### 1. Licenças nos dois tenants
 
@@ -983,7 +1013,7 @@ Para praticar as duas formas de casar:
 
 O `immutableId` é igual nos dois tenants porque os dois Entra Connect usam o `ms-DS-ConsistencyGuid` como Source Anchor. É a ligação entre as duas metades do lab: a estratégia de identidade das Fases 2 e 4 é o que torna o casamento no ODM determinístico. Pelo `displayName` também casaria, mas nome de exibição se repete e muda.
 
-![Contas casadas no ODM](docs/img/56-odm-contas-casadas.png)
+![Contas casadas no ODM](docs/cenario-1-carve-out/img/56-odm-contas-casadas.png)
 
 As três contas terminaram casadas com o par certo. Logo depois do Map, o Teste Nexus 3 apareceu sem *Target Type*, e alguns minutos depois o ODM preencheu o campo sozinho, com *Mailbox-Enabled*. Se ele tivesse continuado vazio, seria sinal de UPN errado no arquivo.
 
@@ -991,6 +1021,39 @@ As três contas terminaram casadas com o par certo. Logo depois do Map, o Teste 
 
 - Migração de e-mail e OneDrive dos três usuários.
 - Conferência do conteúdo no destino contra o manifesto do kit de validação.
+
+---
+
+### Fase 13: Power Platform com o ODM M365 (cenário carve-out)
+
+**Objetivo:** migrar o ambiente `LAB-Financeiro` (app model-driven, tabela Dataverse, choice, dois fluxos e conexões) do Tenant Origem para o Tenant B e validar que um usuário comum consegue trabalhar no destino.
+
+O passo a passo completo, com cada tela explicada, a investigação do erro BAP do Validate e o troubleshooting, está no [guia de consulta do ODM Power Platform](docs/cenario-1-carve-out/guia-odm-power-platform.md).
+
+Resultado: solução, app, tabela, os 3 registros e os fluxos chegaram ao destino. O teste ponta a ponta passou, e um usuário comum (Teste Nexus 2) abriu o app com uma role própria, criou registro e foi bloqueado ao editar registro de outra pessoa, como a role previa.
+
+Dois pontos do pós-migração viraram alerta, porque passam despercebidos e só estouram depois que a conta da migração é desativada:
+
+> [!WARNING]
+> **Dono primário dos fluxos.** O ODM importa as soluções com a conta da migração, e ela vira o *primary owner* de todos os fluxos no destino. O dono mapeado da origem entra só como co-owner. Quando a conta da migração for desativada, os fluxos ficam sem dono e param. Corrigir fluxo por fluxo (*Set primary owner*) e remover a conta da migração dos co-owners no encerramento.
+
+> [!WARNING]
+> **Dono (owner) dos registros migrados.** Os dados também chegam no nome da conta da migração: no lab, os 3 registros migrados ficaram com o owner da conta de serviço do ODM. No cliente, é preciso checar o owner dos registros migrados e reatribuir (em massa, pela view com **Assign**, ou por script) para os donos corretos **antes** de remover a conta da migração. Se a conta de serviço for desativada com registros no nome dela, eles continuam acessíveis, mas ficam "órfãos" para quem trabalha com permissão de User ou Business Unit: ninguém da área consegue editar, fechar ou reatribuir sem um admin.
+
+Outros pontos do pós-migração: publicar as customizações depois do import (o app chega como rascunho) e recriar o acesso aos apps model-driven, que não migra (role associada ao app + privilégios na tabela, atribuída a grupos do Entra e testada com um usuário comum).
+
+O maior obstáculo foi o erro *"() BAP returned unusable environment metadata"* no Validate. Testei sete hipóteses, uma por vez, e a causa era o ambiente Default do **destino** sem Dataverse: o ODM lê o catálogo dele para conferir as dependências da Microsoft. Depois de adicionar o Dataverse, as duas dependências foram encontradas:
+
+![Validate depois da correção: dependências encontradas no destino](docs/cenario-1-carve-out/img/pp-05-validate-dependencias-ok.png)
+
+Scripts usados nesta fase: o [ODM Lab Toolkit](scripts/odm-lab-toolkit/) (preparação e conferência da conta de serviço, consentimentos e ambientes) e o [`diagnostico-bap.ps1`](scripts/diagnostico-bap.ps1) (leitura dos metadados que a BAP devolve para um ambiente).
+
+#### Cutover
+
+Depois do Migrate existem duas cópias de tudo, as duas ligadas. Sem cutover, cada evento dispara o fluxo nos dois tenants e o que for lançado na origem não chega ao destino, porque o ODM faz cópia pontual, sem sincronização. Na origem, desativei os dois fluxos migrados e liguei o **modo de administração** do ambiente, que bloqueia quem não é administrador. Nada foi apagado: a origem fica como plano de volta até o aceite.
+
+> [!WARNING]
+> **Modo de administração não desliga fluxo.** Testei: com o ambiente em modo de administração, ativei o Fluxo Solto, executei e ele rodou com êxito (73 ms). O modo tranca a porta para pessoas, não para automações, porque o fluxo roda no serviço do Power Automate com a conexão do dono. No cutover, os fluxos precisam ser desativados um por um, além do congelamento do app.
 
 ---
 
@@ -1182,7 +1245,7 @@ Depois abri o objeto do usuário em Synchronization Service Manager > Connectors
 | Com `NULL` | Com `AuthoritativeNull` |
 |---|---|
 | `mail` aparece como **add** com `teste.nexus8@nexus.lab` | `mail` e `proxyAddresses` aparecem como **delete** |
-| ![Regra com NULL: mail adicionado](docs/img/06a-mail-antes.png) | ![Regra com AuthoritativeNull: mail removido](docs/img/06b-mail-depois.png) |
+| ![Regra com NULL: mail adicionado](docs/cenario-1-carve-out/img/06a-mail-antes.png) | ![Regra com AuthoritativeNull: mail removido](docs/cenario-1-carve-out/img/06b-mail-depois.png) |
 
 **Prevenção:** testar regras de transformação com um objeto que tenha o atributo preenchido e olhar o connector space, em vez de confiar no status do Export.
 
@@ -1266,7 +1329,7 @@ Depois do reparo, liguei as VMs e rodei dentro delas o `chkdsk C: /scan` e o `Te
 | **Causa** | A VM ficou parada (provavelmente suspensa) e voltou com o relógio de quando parou. O Windows tem uma trava que impede um DC de pular o relógio por uma diferença grande de uma vez, para que um NTP errado não bagunce o domínio. Além disso, a fonte era o `time.windows.com`, e não o `ntp.br` configurado na Fase 1. |
 | **Impacto** | O DC01 é a fonte de horário da floresta Acme. Com mais de 5 minutos de diferença, o Kerberos falha e leva junto agentes, sincronização e logins. |
 
-![w32tm recusando a correção](docs/img/18-w32tm-recusou.png)
+![w32tm recusando a correção](docs/cenario-1-carve-out/img/18-w32tm-recusou.png)
 
 **Solução:**
 
@@ -1286,7 +1349,7 @@ w32tm /stripchart /computer:time.windows.com /samples:3 /dataonly
 
 Logo depois do ajuste, o DC ficou alguns minutos em *Local CMOS Clock* com os peers em *Pending*. O `stripchart` mostrou que os dois servidores respondiam, com 0,27 segundo de diferença, então era só o primeiro contato que ainda não tinha acontecido. Depois disso, o `w32tm /query /status` passou a mostrar o `ntp.br` como fonte:
 
-![DC01 sincronizado com o ntp.br](docs/img/19-w32tm-ntpbr.png)
+![DC01 sincronizado com o ntp.br](docs/cenario-1-carve-out/img/19-w32tm-ntpbr.png)
 
 O `,0x8` no `manualpeerlist` faz o Windows usar o modo cliente do NTP, que funciona melhor com servidores públicos.
 
@@ -1356,7 +1419,7 @@ Depois desmarquei a `Contas-Servico` no filtro dos dois `SRV-ADC` (ver [Fase 11]
 
 A aba *Tasks* mostrou a sequência: Discovery com falha, Match com falha, Refresh completo, Match completo. A causa do segundo erro estava na tarefa anterior.
 
-![Tarefas do piloto](docs/img/55-odm-tasks.png)
+![Tarefas do piloto](docs/cenario-1-carve-out/img/55-odm-tasks.png)
 
 **Prevenção:** depois de um Discovery, conferir a coluna *Source Type* e o estado da tarefa, não só se as contas apareceram na lista.
 
@@ -1402,6 +1465,9 @@ A aba *Tasks* mostrou a sequência: Discovery com falha, Match com falha, Refres
 36. **O `immutableId` igual nos dois tenants é o que torna o Match seguro.** A estratégia de identidade do Entra Connect foi a base do casamento no ODM.
 37. **Depois de um Map from File, conferir o *Target Type* alguns minutos depois.** O ODM completa os dados do destino em segundo plano; se o campo continuar vazio, o UPN do arquivo provavelmente está errado.
 38. **A aba Tasks é o diário do projeto.** A causa de uma falha costuma estar numa tarefa anterior.
+39. **No Power Platform, a conta da migração fica dona de tudo.** Fluxos (primary owner) e registros (owner) chegam no nome dela. Antes de desativá-la, trocar os donos dos fluxos e reatribuir os registros, senão os fluxos param e os registros ficam órfãos.
+40. **Testar o acesso com um usuário comum, nunca com o admin.** O admin abre tudo e esconde que o acesso ao app model-driven não migrou.
+41. **Modo de administração tranca pessoas, não automações.** Achei que ligar o modo bastaria para congelar a origem. O teste mostrou um fluxo rodando com o ambiente "trancado". Cutover é congelar o app e desativar cada fluxo.
 
 ---
 
@@ -1422,6 +1488,7 @@ O laboratório tem simplificações que não caberiam em produção:
 | Agente do ODM em VM com 6 GB, junto com outras VMs num notebook | Servidor dedicado com folga de recursos, conforme os requisitos da Quest |
 | Conta de serviço do ODM no Domain Admins e, no começo, dentro do escopo do Entra Connect | Contas de serviço e administrativas numa OU fora da sincronização desde o primeiro dia |
 | Filtro de OU ajustado depois que a migração criou objetos | Escopo do Entra Connect revisado antes de qualquer workflow que crie objetos no AD |
+| Donos dos fluxos e dos registros migrados corrigidos à mão, um a um | Checklist de pós-migração com a lista de fluxos e uma consulta de registros por owner, reatribuição em massa ou por script e conferência antes de desativar a conta da migração |
 
 ---
 
@@ -1433,17 +1500,17 @@ Capturas de tela do laboratório.
 
 Attribute Editor do usuário Teste Nexus 8 no `DC02-Nexus`, com o atributo preenchido pelo Entra Connect de origem:
 
-![Attribute Editor com mS-DS-ConsistencyGuid](docs/img/01-attribute-editor.png)
+![Attribute Editor com mS-DS-ConsistencyGuid](docs/cenario-1-carve-out/img/01-attribute-editor.png)
 
 ### O mesmo valor no AD e no Tenant B
 
 No AD, o `ms-DS-ConsistencyGuid` convertido para Base64 dá `ELKIWIsVPEutQV96hh8idw==`:
 
-![ImmutableId calculado no AD](docs/img/02-immutableid-ad.png)
+![ImmutableId calculado no AD](docs/cenario-1-carve-out/img/02-immutableid-ad.png)
 
 No connector space do Tenant B, o `sourceAnchor` enviado pelo `SRV-ADC-Nexus` é o mesmo valor, e o UPN já aparece reescrito pela regra 1:
 
-![Connector space do Tenant B](docs/img/03-connector-space-tenantb.png)
+![Connector space do Tenant B](docs/cenario-1-carve-out/img/03-connector-space-tenantb.png)
 
 Reparei também que o nome do objeto no conector, `CN={454C4B4957...}`, é o próprio `sourceAnchor` em hexadecimal: `45` = E, `4C` = L, `4B` = K, `49` = I, `57` = W, e assim por diante.
 
@@ -1451,11 +1518,11 @@ Reparei também que o nome do objeto no conector, `CN={454C4B4957...}`, é o pr�
 
 Os 10 usuários da Nexus, com o `onPremisesImmutableId` lido de cada tenant pelo Microsoft Graph. Todos vieram com `True`:
 
-![immutableId dos dois tenants lado a lado](docs/img/07-immutableid-lado-a-lado.png)
+![immutableId dos dois tenants lado a lado](docs/cenario-1-carve-out/img/07-immutableid-lado-a-lado.png)
 
 Resumo da comparação: 10 IDs iguais (`==`), 10 usuários da Acme só no Tenant Origem (`<=`) e nenhum usuário sobrando no Tenant B:
 
-![Resultado do Compare-Object](docs/img/08-compare-object.png)
+![Resultado do Compare-Object](docs/cenario-1-carve-out/img/08-compare-object.png)
 
 ### Correção das regras de e-mail
 
@@ -1476,6 +1543,7 @@ Os prints de antes e depois estão no [problema 5](#problema-5-as-regras-com-nul
 | Directory Sync: agentes nas duas florestas | Concluída |
 | ODM M365: preparação dos tenants, Discovery e Match | Concluída |
 | ODM M365: migração de e-mail e OneDrive | Em andamento |
+| ODM M365: Power Platform (LAB-Financeiro) | Concluída (migração, pós-migração e cutover) |
 | SID History: pré-requisitos | Concluída |
 | Migração AD para AD com SID History | Concluída |
 | Escopo do Entra Connect depois da migração | Concluída |
@@ -1498,6 +1566,8 @@ Próximas ações:
 - [x] Migrar o `teste.acme1` da Acme para a Nexus com SID History e testar o acesso à pasta `Financeiro`.
 - [ ] Instalar o filtro de senha nos DCs e testar a sincronização de senha.
 - [ ] Criar uma VM Windows 10 ou 11 no `nexus.lab` para a fase do ODM Active Directory.
+- [x] Migrar um ambiente do Power Platform com o ODM, do Validate ao cutover.
+- [ ] Montar o cenário 2 (fusão) e documentar as diferenças em relação ao carve-out.
 
 ---
 
