@@ -44,6 +44,7 @@ flowchart TD
         H["Cenário 2<br/>Fusão"]
         I["Segurança<br/>Entra ID e Sentinel"]
         J["Azure<br/>assinatura entre tenants"]
+        H ~~~ I ~~~ J
     end
     S1 --> S2 --> S3 --> S4
 
@@ -61,7 +62,7 @@ flowchart TD
     style S4 fill:#FAFAF8,stroke:#D3D1C7,stroke-dasharray:4 3
 ```
 
-🟩 Concluído · 🟧 Em andamento · ⬜ Planejado · tracejado: ideia para depois
+**Legenda:** verde, concluído · laranja, em andamento · cinza, planejado · tracejado, ideia para depois
 
 ### Trilhas
 
