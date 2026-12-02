@@ -55,6 +55,10 @@ flowchart TD
     class C,M2,M3,M5 doing
     class M4,E,F,G,H todo
     class I,J idea
+    style S1 fill:#FAFAF8,stroke:#D3D1C7
+    style S2 fill:#FAFAF8,stroke:#D3D1C7
+    style S3 fill:#FAFAF8,stroke:#D3D1C7
+    style S4 fill:#FAFAF8,stroke:#D3D1C7,stroke-dasharray:4 3
 ```
 
 🟩 Concluído · 🟧 Em andamento · ⬜ Planejado · tracejado: ideia para depois
