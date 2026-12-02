@@ -12,14 +12,73 @@ Projeto de estudo pessoal. Montei do zero um ambiente com duas florestas Active 
 > **Este é um laboratório fictício, criado exclusivamente para fins de estudo.**
 > As empresas Acme e Nexus, os domínios `acme.lab` e `nexus.lab`, os servidores, os usuários e o cenário de cisão empresarial são inventados. Eles não representam nenhuma empresa, cliente ou projeto real. Todo o ambiente roda em máquinas virtuais isoladas, ligadas a tenants Microsoft 365 de teste.
 
-## Cenários
+## Objetivo e roteiro
+
+**Objetivo:** montar e documentar, do zero, uma migração tenant-to-tenant completa do jeito que ela acontece num cliente: identidade, dados, dispositivos e corte, nos dois cenários mais comuns (carve-out e fusão). Cada decisão fica explicada e cada erro, investigado, para que a documentação sirva de guia de consulta em projetos reais.
+
+**O que quero dominar ao final:**
+
+- A ordem de um projeto com o Quest On Demand (Directory Sync, ODM M365 e ODM Active Directory) e o motivo dessa ordem.
+- Cada workload do ODM M365, tela por tela: contas, rótulos, e-mail, OneDrive, Teams, grupos, SharePoint e Power Platform.
+- O fim de semana de corte e o que o usuário sente na segunda-feira seguinte.
+- Os erros que não estão na documentação, e como investigar um erro sem resposta pronta.
+
+### Roteiro
+
+```mermaid
+flowchart TD
+    A["Fundação<br/>VMware, 2 florestas AD, DNS e NTP"] --> B["Identidade híbrida<br/>2 Entra Connect, mesmo immutableId"]
+    B --> C["Directory Sync<br/>agentes, SID History, sincronização de senha"]
+    C --> M1
+    subgraph M365["ODM M365"]
+        M1["Contas<br/>Discovery e Match"] --> M2["Rótulos de<br/>confidencialidade"]
+        M2 --> M3["E-mail<br/>pré-carga e deltas"]
+        M3 --> M4["OneDrive"]
+        M4 --> M5["Teams, grupos<br/>e SharePoint"]
+        M5 --> M6["Power Platform"]
+    end
+    M6 --> E["ODM Active Directory<br/>estações e ReACL"]
+    E --> F["Corte<br/>delta final, Switch, estações"]
+    F --> G["Pós-corte e encerramento<br/>donos, contas de serviço, evidências"]
+    G --> H["Cenário 2: Fusão<br/>Nexus para Acme"]
+    G -.-> I["Segurança<br/>Entra ID e Sentinel"]
+    G -.-> J["Azure<br/>assinatura entre tenants"]
+
+    classDef ok fill:#EAF3DE,stroke:#3B6D11,color:#27500A
+    classDef doing fill:#FAEEDA,stroke:#854F0B,color:#633806
+    classDef todo fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+    classDef idea fill:#FFFFFF,stroke:#888780,stroke-dasharray:4 3,color:#444441
+    class A,B,M1,M6 ok
+    class C,M2,M3,M5 doing
+    class M4,E,F,G,H todo
+    class I,J idea
+```
+
+🟩 Concluído · 🟧 Em andamento · ⬜ Planejado · tracejado: ideia para depois
+
+### Trilhas
+
+| Etapa | O que entra | Status | Onde ver |
+|---|---|---|---|
+| Fundação | 6 VMs, 2 florestas AD, DNS entre florestas, NTP e snapshots | ✅ Concluído | [Arquitetura](#arquitetura), [Fase 1](#fase-1-preparação) e [Fase 7](#fase-7-preparação-das-vms-do-quest-odm) |
+| Identidade híbrida | Dois Entra Connect Sync, `ms-DS-ConsistencyGuid` como Source Anchor e regras de transformação | ✅ Concluído | [Estratégia de identidade](#estratégia-de-identidade) e [Fases 2 a 6](#fase-2-servidor-de-origem-srv-adc-acme) |
+| Directory Sync | Agentes nas duas florestas, migração com SID History e escopo depois da migração | 🟧 Falta a sincronização de senha | [Fases 8 a 11](#fase-8-agentes-do-quest-directory-sync) e [guias](docs/cenario-1-carve-out/) |
+| ODM M365: contas | Discovery por arquivo, Match por `immutableId` e Map from File | ✅ Concluído | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) |
+| ODM M365: conteúdo | Rótulos, e-mail, OneDrive, Teams, grupos e SharePoint | 🟧 Em andamento | [Guia do ODM M365](docs/cenario-1-carve-out/guia-odm-m365.md) |
+| ODM M365: Power Platform | Do consentimento ao cutover, com a investigação do erro BAP | ✅ Concluído | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) e [guia](docs/cenario-1-carve-out/guia-odm-power-platform.md) |
+| ODM Active Directory | Estação Windows no `nexus.lab`, agente de dispositivo e ReACL | ⬜ Planejado | |
+| Corte e pós-corte | Delta final, Switch, estações, donos e encerramento das contas de serviço | ⬜ Planejado | |
+| Cenário 2: Fusão | Nexus e Acme num tenant só, com as diferenças em relação ao carve-out | ⬜ Planejado | |
+| Ideias para depois | Entra ID (Conditional Access, PIM, cross-tenant), Sentinel monitorando a migração e transferência de assinatura do Azure | 💡 Em avaliação | |
+
+### Cenários
 
 O mesmo ambiente vai simular os dois tipos de projeto mais comuns em migração tenant-to-tenant:
 
 | Cenário | O que simula | Status | Documentação |
 |---|---|---|---|
-| 1. Carve-out (Acme → Nexus) | A Nexus sai do grupo e ganha um tenant próprio | ✅ Identidade, Directory Sync com SID History e Power Platform concluídos. E-mail e OneDrive do piloto em andamento | Este README e [`docs/cenario-1-carve-out/`](docs/cenario-1-carve-out/) |
-| 2. Fusão (Nexus → Acme) | As duas empresas passam a usar um tenant só | 🔜 Planejado | Em breve |
+| 1. Carve-out (Acme → Nexus) | A Nexus sai do grupo e ganha um tenant próprio | 🟧 Em andamento | Este README e [`docs/cenario-1-carve-out/`](docs/cenario-1-carve-out/) |
+| 2. Fusão (Nexus → Acme) | As duas empresas passam a usar um tenant só | ⬜ Planejado | Em breve |
 
 ---
 
@@ -35,7 +94,7 @@ O mesmo ambiente vai simular os dois tipos de projeto mais comuns em migração 
 
 ## Sumário
 
-- [Cenários](#cenários)
+- [Objetivo e roteiro](#objetivo-e-roteiro)
 - [Por que fiz este laboratório](#por-que-fiz-este-laboratório)
 - [O que pratiquei](#o-que-pratiquei)
 - [Principais desafios](#principais-desafios)
@@ -1531,6 +1590,8 @@ Os prints de antes e depois estão no [problema 5](#problema-5-as-regras-com-nul
 ---
 
 ## Status e próximos passos
+
+O mapa geral está em [Objetivo e roteiro](#objetivo-e-roteiro). Aqui fica o detalhe de cada etapa.
 
 | Etapa | Status |
 |---|---|
