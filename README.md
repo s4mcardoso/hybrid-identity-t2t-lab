@@ -27,22 +27,25 @@ Projeto de estudo pessoal. Montei do zero um ambiente com duas florestas Active 
 
 ```mermaid
 flowchart TD
-    A["Fundação<br/>VMware, 2 florestas AD, DNS e NTP"] --> B["Identidade híbrida<br/>2 Entra Connect, mesmo immutableId"]
-    B --> C["Directory Sync<br/>agentes, SID History, sincronização de senha"]
-    C --> M1
-    subgraph M365["ODM M365"]
-        M1["Contas<br/>Discovery e Match"] --> M2["Rótulos de<br/>confidencialidade"]
-        M2 --> M3["E-mail<br/>pré-carga e deltas"]
-        M3 --> M4["OneDrive"]
-        M4 --> M5["Teams, grupos<br/>e SharePoint"]
-        M5 --> M6["Power Platform"]
+    subgraph S1["1 · Base e identidade"]
+        direction LR
+        A["Fundação<br/>VMware e 2 florestas"] --> B["Identidade híbrida<br/>2 Entra Connect"] --> C["Directory Sync<br/>SID History e senha"]
     end
-    M6 --> E["ODM Active Directory<br/>estações e ReACL"]
-    E --> F["Corte<br/>delta final, Switch, estações"]
-    F --> G["Pós-corte e encerramento<br/>donos, contas de serviço, evidências"]
-    G --> H["Cenário 2: Fusão<br/>Nexus para Acme"]
-    G -.-> I["Segurança<br/>Entra ID e Sentinel"]
-    G -.-> J["Azure<br/>assinatura entre tenants"]
+    subgraph S2["2 · Dados na nuvem: ODM M365"]
+        direction LR
+        M1["Contas<br/>Discovery e Match"] --> M2["Rótulos"] --> M3["E-mail"] --> M4["OneDrive"] --> M5["Teams, grupos<br/>e SharePoint"] --> M6["Power Platform"]
+    end
+    subgraph S3["3 · Dispositivos e corte"]
+        direction LR
+        E["ODM AD<br/>estações e ReACL"] --> F["Corte<br/>delta final e Switch"] --> G["Pós-corte<br/>donos e evidências"]
+    end
+    subgraph S4["4 · Depois do carve-out"]
+        direction LR
+        H["Cenário 2<br/>Fusão"]
+        I["Segurança<br/>Entra ID e Sentinel"]
+        J["Azure<br/>assinatura entre tenants"]
+    end
+    S1 --> S2 --> S3 --> S4
 
     classDef ok fill:#EAF3DE,stroke:#3B6D11,color:#27500A
     classDef doing fill:#FAEEDA,stroke:#854F0B,color:#633806
