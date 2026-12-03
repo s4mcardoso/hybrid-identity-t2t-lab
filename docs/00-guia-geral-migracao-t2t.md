@@ -38,30 +38,15 @@ O que se move, em quatro camadas:
 
 ```mermaid
 flowchart LR
-    subgraph ID["1 · Identidade"]
-        direction TB
-        I1["Contas e grupos"]
-        I2["Senhas e SID History"]
-    end
-    subgraph DA["2 · Dados"]
-        direction TB
-        D1["E-mail, agenda e contatos"]
-        D2["OneDrive e SharePoint"]
-        D3["Teams e Power Platform"]
-    end
-    subgraph DV["3 · Dispositivos"]
-        direction TB
-        V1["Estações e servidores"]
-        V2["Permissões de arquivo (ReACL)"]
-    end
-    subgraph CO["4 · Corte"]
-        direction TB
-        C1["Switch e MX"]
-        C2["Clientes: Outlook, celular, OneDrive"]
-    end
-    ID --> DA --> DV --> CO
-    classDef bloco fill:#FAFAF8,stroke:#D3D1C7
-    class ID,DA,DV,CO bloco
+    ID["1 · Identidade<br/>contas, grupos,<br/>senhas e SID History"] --> DA["2 · Dados<br/>e-mail, OneDrive,<br/>Teams e Power Platform"] --> DV["3 · Dispositivos<br/>estações, servidores<br/>e ReACL"] --> CO["4 · Corte<br/>Switch, MX<br/>e clientes"]
+    classDef c1 fill:#E6F1FB,stroke:#185FA5,color:#0C447C
+    classDef c2 fill:#EAF3DE,stroke:#3B6D11,color:#27500A
+    classDef c3 fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+    classDef c4 fill:#FAEEDA,stroke:#854F0B,color:#633806
+    class ID c1
+    class DA c2
+    class DV c3
+    class CO c4
 ```
 
 A ordem não é por acaso: **os dados só podem ir para uma conta que já existe no destino**, e **o dispositivo só pode mudar de domínio depois que o usuário tem conta e dados do outro lado**. Cada camada depende da anterior.
@@ -114,14 +99,24 @@ flowchart LR
 ## 3. As fases do projeto
 
 ```mermaid
-flowchart LR
-    F1["Descoberta<br/>e assessment"] --> F2["Piloto"] --> F3["Pré-carga"] --> F4["Deltas"] --> F5["Freeze e<br/>Go/No-Go"] --> F6["Corte"] --> F7["Hypercare"] --> F8["Limpeza"]
+flowchart TD
+    subgraph ANTES["Antes do corte · o usuário vive na origem"]
+        direction LR
+        F1["Descoberta<br/>e assessment"] --> F2["Piloto"] --> F3["Pré-carga"] --> F4["Deltas"] --> F5["Freeze e<br/>Go/No-Go"]
+    end
+    subgraph DEPOIS["Corte e depois · o usuário vive no destino"]
+        direction LR
+        F6["Corte"] --> F7["Hypercare"] --> F8["Limpeza"]
+    end
+    ANTES --> DEPOIS
     classDef antes fill:#F1EFE8,stroke:#5F5E5A,color:#444441
     classDef corte fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef depois fill:#EAF3DE,stroke:#3B6D11,color:#27500A
     class F1,F2,F3,F4,F5 antes
     class F6 corte
     class F7,F8 depois
+    style ANTES fill:#FAFAF8,stroke:#D3D1C7
+    style DEPOIS fill:#FAFAF8,stroke:#D3D1C7
 ```
 
 O usuário **vive na origem** até o corte. Tudo o que vem antes é preparação "por baixo", sem ele perceber. O corte é o momento em que ele muda de casa.
