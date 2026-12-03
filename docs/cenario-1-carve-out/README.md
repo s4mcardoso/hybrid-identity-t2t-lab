@@ -7,6 +7,7 @@ A Nexus fazia parte do grupo Acme e usava o tenant do grupo. Neste cenário ela 
 | [Ambientes do Directory Sync](guia-ambientes-directory-sync.md) | Configurações de cada ambiente: escopo de OUs, filtros, senhas e descoberta |
 | [Template do Directory Sync](guia-template-directory-sync.md) | Opções do template `Local to Local SID History Sync` |
 | [Workflow do Directory Sync](guia-workflow-directory-sync.md) | Etapas do workflow, Test Mode e a migração com SID History |
+| [Entra Connect: regras e X500](guia-entra-connect-regras.md) | Como o Entra Connect funciona por dentro, as regras de UPN e e-mail do lab, `NULL` x `AuthoritativeNull` e o X500 das caixas migradas |
 | [ODM M365: contas e conteúdo](guia-odm-m365.md) | Discovery, Match, rótulos, e-mail, OneDrive e Teams |
 | [ODM M365: Power Platform](guia-odm-power-platform.md) | Do consentimento ao cutover, com a investigação do erro BAP e os alertas de pós-migração |
 

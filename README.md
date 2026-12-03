@@ -1084,6 +1084,20 @@ O `immutableId` é igual nos dois tenants porque os dois Entra Connect usam o `m
 
 As três contas terminaram casadas com o par certo. Logo depois do Map, o Teste Nexus 3 apareceu sem *Target Type*, e alguns minutos depois o ODM preencheu o campo sozinho, com *Mailbox-Enabled*. Se ele tivesse continuado vazio, seria sinal de UPN errado no arquivo.
 
+#### 5. X500 das caixas do piloto
+
+Depois da migração, a caixa do destino tem outro `LegacyExchangeDN`, e quem responde um e-mail antigo recebe a NDR IMCEAEX. A correção é colocar o `LegacyExchangeDN` da origem como `X500:` nos `proxyAddresses` do destino. O ODM não consegue gravar esse valor, porque as contas do Tenant B são sincronizadas: o dono dos endereços é o AD.
+
+O caminho direto (gravar nos `proxyAddresses` do AD) não servia no lab. A Regra 3 apagaria o valor, e o mesmo objeto do AD também vai para o Tenant Origem pelo `SRV-ADC-Acme`, que passaria a receber endereços do AD. Os `extensionAttribute` também não existiam, porque a floresta nunca teve o esquema do Exchange. A solução ficou só no `SRV-ADC-Nexus`:
+
+| Peça | O que faz |
+|---|---|
+| `info` no AD | Guarda o `LegacyExchangeDN` da origem |
+| Regra inbound *In from AD - X500 legado (info)* (53) | Leva o `info` para o `extensionAttribute10` do metaverso, só se começar com `/o=` |
+| Regra 3 alterada | `IIF(IsPresent([extensionAttribute10]),"X500:"&[extensionAttribute10],AuthoritativeNull)` |
+
+Rodei Import e Sync separados do Export para conferir os pending exports antes de gravar: só os 3 usuários, só `update`. As três caixas do Tenant B ficaram com o X500 certo e o endereço principal de antes; na origem, os endereços não mudaram. A explicação completa, os comandos e o que deu errado no caminho (inclusive o `info`, que também é sincronizado e chegou ao campo *Notes* da origem) estão no [guia do Entra Connect](docs/cenario-1-carve-out/guia-entra-connect-regras.md).
+
 #### Próximos passos desta fase
 
 - Migração de e-mail e OneDrive dos três usuários.
@@ -1535,6 +1549,9 @@ A aba *Tasks* mostrou a sequência: Discovery com falha, Match com falha, Refres
 39. **No Power Platform, a conta da migração fica dona de tudo.** Fluxos (primary owner) e registros (owner) chegam no nome dela. Antes de desativá-la, trocar os donos dos fluxos e reatribuir os registros, senão os fluxos param e os registros ficam órfãos.
 40. **Testar o acesso com um usuário comum, nunca com o admin.** O admin abre tudo e esconde que o acesso ao app model-driven não migrou.
 41. **Modo de administração tranca pessoas, não automações.** Achei que ligar o modo bastaria para congelar a origem. O teste mostrou um fluxo rodando com o ambiente "trancado". Cutover é congelar o app e desativar cada fluxo.
+42. **X500 em conta sincronizada sai do AD.** O Exchange Online não deixa mudar os endereços de uma conta sincronizada, e a ferramenta de migração também não. O valor precisa passar pelo Entra Connect.
+43. **Antes de usar um atributo como "gaveta", perguntar quem mais lê esse atributo.** Escolhi o `info` achando que ele não era sincronizado e só descobri o contrário nos pending exports. Um `Get-ADSyncRule` filtrando as regras de saída teria respondido antes.
+44. **Ver o que vai sair antes de sair.** Full Import e Full Synchronization sem Export deixam a mudança parada nos pending exports, onde dá para conferir e desistir sem tocar no tenant.
 
 ---
 
