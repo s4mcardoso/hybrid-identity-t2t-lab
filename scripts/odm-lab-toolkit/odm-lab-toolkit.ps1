@@ -1846,7 +1846,7 @@ function Todos([string]$Uri) {
 # =============================================================== validação
 $DESC_CAMADAS = [ordered]@{
     "Conta"    = "conta e licença nos dois tenants: os pré-requisitos para migrar"
-    "Caixa"    = "propriedades da caixa: tipo, tamanho, arquivo morto, retenção, encaminhamento, X500 e permissões"
+    "Caixa"    = "propriedades da caixa: tipo, tamanho, arquivo morto, retenção, encaminhamento, X500 (presença e resolução) e permissões"
     "Pastas"   = "todas as pastas da caixa, com quantidade de itens e tamanho"
     "Itens"    = "itens do kit um a um: e-mails, anexo com hash, pasta de origem, reunião e contato"
     "Amostra"  = "e-mails reais da origem (fora do kit) procurados no destino pelo Message-ID"
@@ -2168,6 +2168,15 @@ function Ler-Exchange($pares, [string]$lado, $camadas) {
                 SendAs    = $sendAs
                 CalPerm   = $calPerm
             }
+            # X500: o diretório do destino encontra a caixa pelo LegacyExchangeDN da origem?
+            # É a mesma busca que o Exchange faz quando chega um e-mail para o endereço antigo.
+            $dnO = if ($lado -eq "Destino") { [string]$script:dados[$p.Nome]["Origem"].Caixa.LegacyDN } else { "" }
+            if ($dnO) {
+                $filtro = "EmailAddresses -eq 'X500:{0}'" -f $dnO.Replace("'", "''")
+                $d.Caixa.X500Testado = $true
+                $d.Caixa.X500Resolve = @(Get-Recipient -Filter $filtro -ResultSize 10 -ErrorAction SilentlyContinue |
+                                         ForEach-Object { "{0} ({1})" -f $_.PrimarySmtpAddress, $_.RecipientTypeDetails })
+            }
         }
         Ok ("{0} : {1} itens em {2} pastas" -f $upn, $st.ItemCount, $fs.Count)
     }
@@ -2373,6 +2382,8 @@ function Dados-Simulados($p, [string]$lado) {
         Existe = $true; Tipo = "UserMailbox"; Smtp = "$pref@$t"
         LegacyDN = $(if ($lado -eq "Origem") { $dnOrigem } else { "/o=ExchangeLabs/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=e5f6a7b8-$pref" })
         X500 = $(if ($v -eq "completo") { @($dnOrigem) } else { @() })
+        X500Testado = ($lado -eq "Destino")
+        X500Resolve = $(if ($v -eq "completo") { @("$pref@$t (UserMailbox)") } else { @() })
         Arquivo = $false; ArqItens = $null; ArqBytes = $null; Hold = $false
         Encaminha = $(if ($lado -eq "Origem" -and $pref -eq "exemplo1") { "$pref@$TenantDestino" } else { "" })
         Idioma = "pt-BR"; Fuso = "E. South America Standard Time"
@@ -2536,6 +2547,13 @@ function Comparar($p) {
             if ($ob.LegacyDN) {
                 if ($db.X500 -contains $ob.LegacyDN) { Reg $n $cam "X500 da origem no destino" "LegacyExchangeDN" "presente" "OK" "respostas a e-mails e reuniões antigas chegam no destino" $ob.LegacyDN -Dados }
                 else { Reg $n $cam "X500 da origem no destino" "LegacyExchangeDN" "ausente" "Atenção" "sem esse X500, responder e-mails e reuniões antigas pode voltar com NDR (IMCEAEX)" $ob.LegacyDN -Dados }
+            }
+            if ($db.X500Testado) {
+                $quem = @($db.X500Resolve)
+                if ($quem.Count -eq 0) { Reg $n $cam "Endereço antigo resolve no destino" "X500" "ninguém" "Falha" "o diretório do destino não encontra ninguém com o endereço antigo: e-mails para ele voltam com NDR (IMCEAEX)" }
+                elseif ($quem.Count -gt 1) { Reg $n $cam "Endereço antigo resolve no destino" "X500" ("{0} destinatários" -f $quem.Count) "Falha" "conflito: mais de um destinatário tem o mesmo X500; remova o valor dos que não são esta caixa" ($quem -join "; ") }
+                elseif ($quem[0] -like "$($db.Smtp) (*") { Reg $n $cam "Endereço antigo resolve no destino" "X500" $quem[0] "OK" "o Exchange do destino entrega o endereço antigo nesta caixa" }
+                else { Reg $n $cam "Endereço antigo resolve no destino" "X500" $quem[0] "Falha" "o endereço antigo aponta para outro destinatário, e não para esta caixa" }
             }
             Comparar-Lista $n $cam "Acesso total (FullAccess)" $ob.Perm $db.Perm "Recrie no destino ou use a migração de permissões."
             Comparar-Lista $n $cam "Enviar como (SendAs)" $ob.SendAs $db.SendAs "Recrie no destino."
@@ -2874,7 +2892,7 @@ footer{color:var(--muted);font-size:12px;margin-top:34px;border-top:1px solid va
     [void]$sb.Append("<li><b>Pastas</b> são comparadas pelo tipo (Inbox, Calendar...) e não pelo nome, porque o nome muda com o idioma da caixa.</li>")
     [void]$sb.Append("<li><b>Amostra</b> procura no destino os e-mails mais recentes da origem pelo Message-ID, o identificador que o e-mail carrega desde o envio. Se não achar, tenta por data e assunto.</li>")
     [void]$sb.Append("<li><b>OneDrive</b> compara o hash (quickXorHash) de cada arquivo. Arquivos do Office podem ter hash diferente porque o SharePoint grava metadados dentro do arquivo; nesses casos abra e confira.</li>")
-    [void]$sb.Append("<li><b>X500</b>: o destino precisa do LegacyExchangeDN da origem como endereço X500 para que respostas a e-mails e reuniões antigas não voltem com NDR.</li>")
+    [void]$sb.Append("<li><b>X500</b>: o destino precisa do LegacyExchangeDN da origem como endereço X500 para que respostas a e-mails e reuniões antigas não voltem com NDR. O kit também procura o endereço antigo no diretório do destino, a mesma busca que o Exchange faz na entrega: tem que achar só esta caixa.</li>")
     [void]$sb.Append("</ul><h2>Camadas conferidas</h2><ul class=`"dicas`">")
     foreach ($c in $script:camadasVal) { [void]$sb.Append("<li><b>$(Esc $ROTULO_CAMADA[$c])</b>: $(Esc $DESC_CAMADAS[$c])</li>") }
     [void]$sb.Append("</ul>")
