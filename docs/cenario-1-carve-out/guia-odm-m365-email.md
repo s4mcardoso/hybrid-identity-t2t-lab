@@ -1,0 +1,311 @@
+# Guia ODM M365: E-mail (Mailboxes)
+
+**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · **E-mail** · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+
+**Objetivo:** migrar caixas de correio (e-mail, calendário, contatos, tarefas, regras e permissões) com pré-carga, deltas e encaminhamento, entendendo cada tela do assistente Migrate Mail.
+
+**Pré-requisitos:** contas casadas ([Contas](guia-odm-m365-contas.md)), licença com Exchange Online nos dois lados, rótulos resolvidos se houver criptografia ([Rótulos](guia-odm-m365-rotulos.md)) e a [foto do destino](guia-odm-m365.md#4-validação-a-foto-do-destino-antes-de-migrar) tirada com o kit de validação. Em contas sincronizadas do AD local, o X500 precisa vir pelo Entra Connect ([guia do Entra Connect](guia-entra-connect-regras.md#6-o-caso-do-x500)).
+
+---
+
+## 1. Migrate Mail: o assistente tela por tela
+
+O assistente tem 12 telas: Start, Licensing Plan, Migration Options, Migration Settings, Sensitivity labels, Mail Flow, Mail Folders, Date Range, Notification, Reporting, Schedule e Summary.
+
+### Como a migração de e-mail costuma rodar num projeto
+
+Quase nenhum projeto migra a caixa inteira numa noite só. O desenho mais comum é este:
+
+| Etapa | Quando | O que acontece |
+|---|---|---|
+| **Pré-carga** | Semanas antes do corte | Primeira passada com tudo, ou com o histórico antigo. É a mais demorada |
+| **Deltas** | Durante as semanas seguintes | Novas passadas copiam só o que mudou desde a anterior |
+| **Corte** | Normalmente num fim de semana | Último delta, troca da caixa (Switch) e mudança do MX |
+| **Pós-corte** | Dias depois | Um delta final para pegar o que chegou atrasado na origem |
+
+Esse desenho deixa o corte rápido, porque no fim de semana só falta copiar alguns dias de e-mail. As opções do assistente são as mesmas em todas as etapas; o que muda é a data e o que se marca em Mail Flow e Schedule.
+
+### Licensing Plan (tela 2)
+
+![Licensing Plan](img/58-migrate-mail-licensing.png)
+
+A caixa do destino só existe se a conta tiver licença com Exchange Online. Esta tela deixa o ODM atribuir a licença durante a migração.
+
+| Opção | O que faz | Quando usar |
+|---|---|---|
+| **Assign a license plan** desmarcado | Não mexe em licença | Quando as licenças já foram atribuídas antes |
+| **Unlicensed accounts** | Atribui só para quem não tem licença | Quando o cliente quer que a ferramenta licencie na hora |
+| **All accounts** | Troca a licença de todos pela escolhida | Só quando o projeto manda padronizar licenças |
+
+**Exemplos:**
+- Indústria com 2.000 usuários que já licencia por grupo no Entra ID (o usuário entra no grupo e recebe a licença): desmarcado. A licença já está lá quando a migração começa.
+- Grupo de clínicas que comprou outra rede e não quer pagar licença antes da hora: marcado, com *unlicensed accounts*. Vale deixar uma folga entre licenciar e migrar, porque a caixa leva alguns minutos para ser criada.
+- Fusão em que a diretoria decidiu que todo mundo vai para o mesmo plano: *all accounts*, com aprovação por escrito, porque pode trocar um E5 por um E3.
+
+**Padrão que uso:** desmarcado, com as licenças atribuídas antes por grupo. A validação do kit confirma os pré-requisitos antes da primeira passada.
+
+### Migration Options (tela 3)
+
+![Migration Options](img/59-migrate-mail-options.png)
+
+**Migration Scenario**, de onde para onde:
+
+| De → Para | Quando usar | Exemplo |
+|---|---|---|
+| **Primary → Primary** | Sempre, na tarefa principal | Todo projeto |
+| **Archive → Archive** | Quando a origem tem arquivo morto, numa tarefa separada depois da principal | Escritório de contabilidade com dez anos de e-mail no arquivo morto |
+| **Archive → Primary** | Quando o destino não vai usar arquivo morto | Empresa que decidiu acabar com o arquivo morto na nova estrutura |
+| **Primary → Archive** | Mandar parte da caixa principal direto para o arquivo, junto com o filtro de datas | Diretor com caixa perto do limite: o que tem mais de dois anos vai para o arquivo |
+
+> [!CAUTION]
+> **Migrate Safe Sender and Blocked List deixa a migração muito mais lenta.**
+> Ao marcar, o próprio ODM avisa: *"Selecting this option will significantly slow down the migration."*
+> Mas não deixe de levar a lista: sem ela, e-mail bom volta a cair no lixo eletrônico e vira chamado.
+> **Em qual passada marcar é decisão de desenho, e não regra da Quest.** A documentação não diz quando usar. Ver a discussão logo abaixo da tabela de padrão.
+
+**O que migrar:**
+
+| Opção | O que faz | Quando marcar |
+|---|---|---|
+| **Mail, Calendar, Contacts, Tasks/Notes** | Os tipos de conteúdo | Sempre os quatro |
+| **Migrate Recoverable Items** | A pasta oculta de itens recuperáveis: o que foi apagado da Lixeira e o que está retido | Só com pedido do jurídico ou do compliance do cliente |
+| **Migrate Safe Sender and Blocked List** | Remetentes confiáveis e bloqueados do usuário | Pelo menos na passada final, porque vale o estado do dia do corte. Ao marcar, a própria tela avisa que a migração fica bem mais lenta. Mas não pode faltar: quando some, e-mail bom volta a cair no lixo eletrônico e vira chamado |
+| **Reset Migration** | Ignora o que já foi copiado e faz a migração completa de novo, em vez do delta | Só para corrigir problema |
+| **Refresh Source and Target Accounts** | Relê as contas nos dois tenants antes de migrar, pegando mudança de UPN e de e-mail principal | Sempre. Custa pouco e evita erro de conta desatualizada |
+
+**Exemplos:**
+- Escritório de advocacia com caixas em retenção por causa de processos: *Recoverable Items* marcado, com a decisão registrada pelo jurídico do cliente. Outra saída comum é manter o tenant de origem com a retenção ativa por alguns anos, em vez de migrar esses itens.
+- Banco, corretora ou hospital com regra de guarda de e-mail: a mesma conversa com o compliance antes de decidir.
+- Usuária que mudou de sobrenome no meio do projeto e ganhou UPN novo: o *Refresh* pega a mudança sem precisar rodar o Discovery de novo.
+- Alguém apagou uma pasta migrada no destino e precisa de tudo de volta: *Reset Migration* naquela caixa, numa tarefa só para ela.
+
+**Padrão que uso:**
+
+| Opção | Pré-carga e deltas | Passada final (corte) |
+|---|---|---|
+| Primary → Primary e os quatro tipos de conteúdo | ✅ | ✅ |
+| Refresh Source and Target Accounts | ✅ | ✅ |
+| Safe Sender and Blocked List | ❌ (deixa a passada bem mais lenta) | ✅ |
+| Recoverable Items | só com pedido formal | só com pedido formal |
+| Reset Migration | ❌ | ❌ |
+
+Se a origem tiver arquivo morto, crio uma segunda tarefa Archive → Archive depois da principal.
+
+#### Safe Sender: só na passada final ou também antes?
+
+A lista de remetentes é configuração da caixa, como a resposta automática: vale o estado do dia do corte, então ela precisa ir na passada final de qualquer jeito. A dúvida é se ela também deve ir antes. A documentação da Quest não responde, então a tabela acima é a **minha** escolha, e não uma regra.
+
+| Desenho | Como fica | Bom quando |
+|---|---|---|
+| **A. Só na passada final** | Deltas rápidos; a lista chega atualizada no corte | Poucas caixas, ou janela de corte folgada |
+| **B. Na pré-carga e de novo na final** | A pré-carga, sem pressa, já leva a lista; a final só atualiza | Muitas caixas e janela de corte apertada |
+
+O furo do desenho A é que ele joga a opção lenta justamente na janela do corte, quando há menos tempo sobrando. O que decide entre os dois é saber se a segunda passada com a opção fica mais rápida que a primeira, e isso se mede no piloto: anotar a duração de um delta sem a opção, de uma passada com a opção e de uma segunda passada com a opção.
+
+### Migration Settings (tela 4)
+
+![Migration Settings](img/60-migrate-mail-settings.png)
+
+Esta tela cuida do que não é conteúdo: regras, delegações, permissões e configurações da caixa. É onde o usuário mais sente falta de algo depois do corte.
+
+| Opção | O que faz | Cuidado |
+|---|---|---|
+| **Migrate Mailbox Rules** | Migra as regras da caixa | Apaga as regras que já existem no destino antes de copiar. O Autodiscover do destino precisa funcionar. Regras com condição não suportada precisam ser refeitas à mão |
+| **Migrate Mailbox Delegation** | Migra os delegados (quem gerencia a agenda ou a caixa de outra pessoa) | O delegado precisa existir e estar casado no destino, senão dá erro |
+| **Enable Automapping for shared mailboxes** | A caixa compartilhada aparece sozinha no Outlook de quem tem acesso total | O usuário não consegue fechar essa caixa no Outlook. Só o admin tira |
+| **Migrate Folder Permissions** | Migra as permissões de pasta, como calendário compartilhado | Se a permissão já existir no destino, fica a mais aberta das duas |
+| **Migrate Auto Reply** | Migra a resposta automática e a configuração dela | |
+| **Migrate Litigation Hold Settings** | Liga a retenção no destino quando ela está ligada na origem | Precisa de licença que suporte retenção. A Quest recomenda usar só na última passada, para a pasta de itens recuperáveis não crescer a cada delta |
+| **Synchronize x500 Addresses** | Copia e sincroniza os endereços X500 | Vem marcada. Sem ela, responder e-mail ou reunião antiga pode voltar com NDR, e o X500 teria que ser feito à mão |
+| **Synchronize Calendar Deletes** | Reunião apagada na origem também some no destino | Vem marcada e só aparece com Migrate Calendar ligado |
+
+**Exemplos:**
+- Diretoria com secretárias que cuidam da agenda dos diretores: *Delegation* marcado, e o diretor e a secretária precisam estar na mesma onda de migração. Se a secretária migra uma semana depois, a delegação dá erro.
+- Setor financeiro com caixa compartilhada "financeiro@": *Automapping* marcado, para a caixa aparecer sozinha no Outlook de todo o time no primeiro dia.
+- Empresa que tem muito usuário com regra de mover e-mail de fornecedor para pasta: *Rules* marcado. É a reclamação número um quando falta.
+- Escritório de advocacia com caixas em retenção: *Litigation Hold* marcado só na passada final, com a licença do destino conferida antes.
+- Corte marcado para o fim de semana em que metade do time está de férias: *Auto Reply* marcado na passada do corte, para as respostas de férias continuarem funcionando no destino.
+
+**Padrão que uso:**
+
+| Opção | Pré-carga e deltas | Passada final (corte) |
+|---|---|---|
+| Rules, Delegation, Automapping, Folder Permissions | ✅ | ✅ |
+| Auto Reply | ❌ | ✅ |
+| Litigation Hold | ❌ | ✅ se a origem tiver retenção |
+| x500 e Calendar Deletes | ✅ | ✅ |
+
+Depois do corte, cuidado com nova passada de *Rules*: ela apaga as regras do destino antes de copiar, então apagaria uma regra que o usuário já criou na caixa nova.
+
+#### Por que Auto Reply e Litigation Hold ficam para o corte
+
+Entre a pré-carga e o corte passam semanas, e o usuário continua trabalhando na origem.
+
+**Auto Reply.** A pré-carga copia a resposta automática daquele dia. Se o usuário muda ou desliga a mensagem depois, o destino fica com a versão velha. E se a resposta ficar ligada no destino antes do corte, um e-mail que chegue lá recebe resposta das duas caixas. Na passada do corte vale o estado real: quem está de férias naquele fim de semana continua com a resposta funcionando na caixa nova.
+
+**Litigation Hold.** A retenção existe para nada ser apagado de verdade, e isso briga com a migração:
+- cada delta atualiza itens, e com a retenção ligada as versões antigas ficam guardadas, então a caixa incha a cada passada;
+- se uma passada sai errada e é preciso limpar e migrar de novo, a retenção guarda o que foi apagado;
+- se o jurídico liga ou desliga uma retenção durante o projeto, o que vale é o estado no dia do corte.
+
+Durante o projeto a caixa continua protegida, porque a origem segue com a retenção ligada. O destino só precisa dela quando vira a caixa oficial.
+
+**Regra geral:** conteúdo (e-mail, agenda, contatos, regras, permissões) migra cedo e vai sendo atualizado nos deltas. Estado ou política da caixa (resposta automática, retenção) migra no corte, porque vale o que estiver ligado no dia da virada.
+
+### Sensitivity labels (tela 5)
+
+![Sensitivity labels](img/61-migrate-mail-labels.png)
+
+O fluxo completo de rótulos, que vem antes da migração, está no [guia de rótulos](guia-odm-m365-rotulos.md). Resumo:
+
+Rótulos de confidencialidade (sensitivity labels) são as etiquetas do Microsoft Purview, como "Confidencial" ou "Uso interno". Alguns rótulos também **criptografam** o e-mail, e essa criptografia é amarrada ao tenant de origem. Se o e-mail chega ao destino ainda criptografado com a chave da origem, o usuário perde o acesso a ele quando a origem é desligada. É esse o aviso em vermelho da tela.
+
+A caixa só funciona depois de um fluxo próprio, que precisa ser feito antes da migração:
+
+1. Criar os rótulos no destino. A definição do rótulo não migra, só o conteúdo rotulado.
+2. Descobrir os rótulos nos dois tenants (Discover Sensitivity Labels).
+3. Casar o rótulo da origem com o do destino, por seleção ou por arquivo.
+4. Só então marcar esta opção na tarefa de migração.
+
+| Situação | O que fazer |
+|---|---|
+| A origem não usa rótulos | Deixar desmarcado |
+| A origem usa rótulos só como etiqueta, sem criptografia | Fazer o fluxo para o rótulo chegar no destino, ou aceitar perder a etiqueta, com o cliente sabendo |
+| A origem usa rótulos com criptografia | Obrigatório fazer o fluxo e marcar. Sem isso, o e-mail chega mas não abre depois que a origem sai do ar |
+
+**Exemplos:**
+- Comércio de 300 pessoas que nunca configurou Purview: desmarcado.
+- Banco ou empresa de saúde com rótulo "Confidencial" que criptografa e-mail com dados de cliente ou paciente: fluxo completo antes da pré-carga, com o time de segurança do cliente criando os rótulos equivalentes no destino.
+
+**Padrão que uso:** no levantamento inicial, pergunto ao cliente e confiro no Purview se existem rótulos com criptografia em uso. Se não existem, fica desmarcado. Se existem, o fluxo de rótulos entra no plano antes da pré-carga.
+
+### Mail Flow (tela 6)
+
+![Mail Flow](img/62-migrate-mail-flow.png)
+
+Durante o projeto o usuário tem duas caixas: a da origem, que ele usa, e a do destino, que está sendo preenchida. Esta tela decide para onde vai um e-mail que cai na caixa "errada".
+
+| Opção | O que faz | Quando usar |
+|---|---|---|
+| **Manage Mail Forwarding** | Liga o controle de encaminhamento nesta tarefa | Marcado na pré-carga. A tela é opcional: o encaminhamento também pode ser feito depois, pela tarefa de Switch |
+| **Apply Mail Forwarding** | Coloca o encaminhamento | Junto com a direção escolhida |
+| **Remove Mail Forwarding** | Tira o encaminhamento que existir | Limpar encaminhamento antigo antes de migrar, ou tirar o do destino no fim do projeto. O Switch não consegue desligar encaminhamento, só esta opção |
+| **From target to source** | O destino encaminha para a origem | Antes do corte: o usuário ainda vive na origem |
+| **From source to target** | A origem encaminha para o destino | Depois do corte: o usuário já vive no destino |
+| **Custom domain for forwarding** | Escolhe o domínio do endereço de encaminhamento | Quando o endereço principal não roteia para o outro tenant. Em branco, usa o SMTP principal |
+
+**Por que o padrão é "do destino para a origem".** Depois da primeira passada, a caixa do destino existe, mas ninguém abre ela ainda. Se alguém do tenant de destino manda e-mail para o colega novo, a mensagem cai numa caixa que ninguém lê. O encaminhamento leva esse e-mail para a caixa que o usuário está usando. No corte, a direção inverte.
+
+**Por que existe o domínio personalizado.** Um domínio próprio (empresa.com.br) só pode estar verificado em um tenant por vez. Quando os dois lados usam o mesmo domínio, ou quando o domínio vai mudar de tenant no corte, o encaminhamento precisa de um endereço que sempre chega no lugar certo, como o domínio .onmicrosoft.com do outro tenant.
+
+**Exemplos:**
+- Rede de lojas comprada por um grupo: o time do grupo já vê os novos colegas no catálogo de endereços do destino e manda e-mail para eles lá. Com o encaminhamento do destino para a origem, nada se perde até o corte.
+- Aquisição em que o domínio da empresa comprada vai ser movido para o tenant do grupo no fim de semana do corte: domínio personalizado com o .onmicrosoft.com, porque o domínio próprio vai sair de um tenant e entrar no outro.
+- Usuário que tinha encaminhamento pessoal para o celular ou para outra conta na origem: avaliar com o cliente antes, porque a tarefa troca o endereço de encaminhamento.
+
+**Padrão que uso:**
+
+| Momento | Configuração |
+|---|---|
+| Pré-carga e deltas | Manage marcado, Apply, **From target to source** |
+| Corte | Tarefa de Switch Mailboxes, que inverte para **From source to target** |
+| Fim do projeto | Remove, para limpar o encaminhamento quando a origem for desligada |
+| Domínio compartilhado ou movido no corte | Domínio personalizado com o .onmicrosoft.com |
+
+### Mail Folders (tela 7)
+
+![Mail Folders](img/63-migrate-mail-folders.png)
+
+Decide quais pastas migram e onde elas caem no destino.
+
+| Opção | O que faz | Quando usar |
+|---|---|---|
+| **Migrate all folders** | Leva a caixa inteira, pasta por pasta | O padrão de quase todo projeto |
+| **Migrate all folders except** | Leva tudo menos as pastas escolhidas | Cliente que não quer levar Lixo Eletrônico ou Itens Excluídos |
+| **Migrate specific folders** | Leva só as pastas escolhidas | Pedido pontual, como levar só uma pasta de contratos |
+| **Migrate to custom folder** | Coloca todo o conteúdo dentro de uma pasta, por exemplo "Migrated Mailbox" | Quando a caixa do destino já é usada e o histórico não pode se misturar com o que já está lá |
+| **Migrate to folder** | Manda uma pasta conhecida (Inbox, Sent Items...) para uma pasta com outro nome | Separar o histórico só de algumas pastas |
+
+Com a pasta personalizada, as permissões de pastas que não são de e-mail (como o calendário) não migram. Vale avisar o cliente antes.
+
+**Exemplos:**
+- Empresa de engenharia que vai juntar duas operações: todo mundo começa do zero no destino, então *all folders*.
+- Indústria que quer reduzir o volume da migração: *all folders except* Lixo Eletrônico, e às vezes Itens Excluídos, com o cliente de acordo por escrito.
+- Funcionário que já trabalhava nos dois tenants e tem caixa ativa no destino: *custom folder* "Caixa antiga", para o histórico ficar separado do que ele já tem.
+- Pedido do jurídico para levar só a pasta "Contratos" de um diretor que saiu: *specific folders*.
+
+**Padrão que uso:** *Migrate all folders*, sem pasta personalizada. E a mesma escolha em todas as passadas do projeto: mudar a configuração de pastas entre a pré-carga e os deltas deixa o destino inconsistente.
+
+### Date Range (tela 8)
+
+![Date Range](img/64-migrate-mail-date-range.png)
+
+Ao marcar **Only migrate mail within specified date range**, aparecem dois campos: excluir e-mail antes de uma data e excluir e-mail depois de uma data. Sem marcar, vai todo o histórico.
+
+Um bug conhecido, das notas de versão da Quest: se você preenche uma das datas e depois apaga, o assistente não deixa terminar. A saída é fechar e criar a tarefa de novo.
+
+**Os três desenhos mais comuns:**
+
+| Desenho | Como fica | Quando usar |
+|---|---|---|
+| **Tudo** | Caixa desmarcada | O padrão, quando o cliente não tem regra de guarda e o prazo é confortável |
+| **Só os últimos anos** | Excluir antes de uma data, por exemplo de 5 anos atrás | Cliente com política de guarda de e-mail, ou que quer reduzir volume. O resto fica na origem ou num backup |
+| **Recente primeiro** | Primeira tarefa só com os últimos 30 a 90 dias; depois outra tarefa com o histórico antigo | Prazo apertado: o usuário entra no destino já com o que usa no dia a dia, e o histórico chega nos dias seguintes |
+
+**Exemplos:**
+- Escritório de 80 pessoas, sem regra de guarda e com um mês até o corte: tudo.
+- Distribuidora com política interna de guardar 5 anos de e-mail: excluir o que tem mais de 5 anos, com a decisão registrada.
+- Empresa comprada que precisa estar no tenant novo em duas semanas, com caixas de 30 GB: recente primeiro, e o histórico migra depois do corte.
+
+**Padrão que uso:** caixa desmarcada, todo o histórico. Filtro de data só com pedido do cliente ou com prazo que não comporta a migração inteira antes do corte.
+
+### Notification (tela 9)
+
+![Notification](img/66-migrate-mail-notification.png)
+
+Manda um e-mail quando a tarefa termina (**Send notification email once the task is completed**), ou só quando ela falha (**Only in a case of failure**), para os endereços em **Recipients**. O campo já vem com o e-mail de quem está logado.
+
+**Padrão que uso:** em projeto, aviso só em caso de falha, para uma caixa do time de migração e não para o e-mail pessoal de alguém. Numa onda com centenas de caixas, aviso de sucesso vira ruído. No lab, tanto faz.
+
+### Reporting (tela 10)
+
+![Reporting](img/65-migrate-mail-reporting.png)
+
+| Opção | O que faz | Padrão |
+|---|---|---|
+| **Generate detailed report of migration errors** | Gera o relatório detalhado de erros da tarefa, guardado por 30 dias | Sempre marcado |
+| **Generate AI summary** | Um resumo gerado por IA para cada objeto e um geral da tarefa | Só com aprovação |
+
+**Relatório de erros.** É ele que diz qual item falhou e por quê. Como some depois de 30 dias, eu baixo e guardo na pasta do projeto ao fim de cada onda. Vira evidência para o cliente e base para tratar os itens com problema.
+
+**Resumo por IA.** Na primeira vez a Quest pede para aceitar os termos de uso de IA, e o aceite vale para a organização inteira no Quest On Demand. Isso não é decisão de quem está operando a migração: é da empresa dona da organização e, em muitos casos, do cliente, porque os dados da migração passam pela IA.
+
+**Exemplos:**
+- Hospital ou banco com regra rígida sobre dados: resumo por IA desmarcado, a não ser que o cliente aprove por escrito.
+- Projeto interno ou cliente que aprovou o uso: marcado, ajuda a ler rápido uma onda grande com muitos avisos.
+
+**Padrão que uso:** relatório de erros marcado sempre; resumo por IA desmarcado até ter aprovação da empresa e do cliente.
+
+### Schedule (tela 11)
+
+![Schedule](img/67-migrate-mail-schedule.png)
+
+| Opção | O que faz | Quando usar |
+|---|---|---|
+| **Run now** | Começa assim que clicar em Finish | Teste, piloto, caixa isolada |
+| **Run later** | Salva a tarefa parada, para iniciar à mão | Deixar a onda inteira pronta e revisada antes do dia, e só apertar o play na hora combinada |
+| **Schedule** | Começa sozinha na data e hora escolhidas | Delta do corte numa sexta à noite, onda grande fora do horário comercial |
+| **Priority** | A ordem em que tarefas na fila começam | Quando várias tarefas disputam a fila. Não muda o que já está rodando |
+
+A fila existe porque o Microsoft 365 limita o volume de chamadas por tenant (throttling). Em projeto grande, as tarefas esperam a vez, e a prioridade decide quem vai primeiro.
+
+**Exemplos:**
+- Onda de 400 caixas de uma rede de varejo: tarefas criadas com *Run later* durante a semana, revisadas com calma, e iniciadas na quinta à noite.
+- Corte marcado para sábado: o delta final agendado com *Schedule* para sexta às 20h, e o Switch logo depois.
+- Diretoria (VIP) e histórico antigo na mesma fila: diretoria com prioridade *High*, histórico antigo com *Low*.
+
+**Padrão que uso:** *Run later* nas ondas, para revisar antes de começar; *Schedule* no delta do corte; prioridade *Medium*, com *High* só para VIP e corte e *Low* para histórico antigo.
+
+---
+
+**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · **E-mail** · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*

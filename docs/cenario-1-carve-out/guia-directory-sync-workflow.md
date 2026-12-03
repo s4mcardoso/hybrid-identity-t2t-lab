@@ -1,6 +1,6 @@
 # Guia de consulta: workflow do Quest Directory Sync
 
-Anotações que fiz enquanto montava o workflow `Acme para Nexus - SID History` no laboratório. Complementa o [guia do template](guia-template-directory-sync.md).
+Anotações que fiz enquanto montava o workflow `Acme para Nexus - SID History` no laboratório. Complementa o [guia do template](guia-directory-sync-template.md).
 
 [Voltar ao README](../../README.md)
 
@@ -197,7 +197,7 @@ Para lembrar: quem muda de domínio ganha sobrenome novo, e o `sIDHistory` guard
 
 ### OUs de origem
 
-Escolhi a `Migrar-Nexus`. A lista vinha vazia até eu adicionar OUs ao escopo dos ambientes (ver o [guia dos ambientes](guia-ambientes-directory-sync.md#organizational-units)).
+Escolhi a `Migrar-Nexus`. A lista vinha vazia até eu adicionar OUs ao escopo dos ambientes (ver o [guia dos ambientes](guia-directory-sync-ambientes.md#organizational-units)).
 
 ### OU de destino e opções
 

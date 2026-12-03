@@ -84,14 +84,16 @@ flowchart LR
 
 ### Dentro do ODM M365: por onde começar
 
+A [visão geral do ODM M365](cenario-1-carve-out/guia-odm-m365.md) reúne o que vale para todos os módulos e liga cada guia.
+
 | # | Workspace | Por que nesta posição | Guia |
 |---|---|---|---|
-| 1 | **Accounts** | Discovery e Match: tudo depende das contas casadas | [ODM M365](cenario-1-carve-out/guia-odm-m365.md) |
-| 2 | **Sensitivity Labels** | Rótulos com criptografia precisam estar casados **antes** de copiar conteúdo | [ODM M365, seção 6](cenario-1-carve-out/guia-odm-m365.md#6-rótulos-de-confidencialidade-antes-de-migrar-conteúdo) |
-| 3 | **Mailboxes** | O conteúdo mais usado e o que mais demora | [ODM M365, seção 8](cenario-1-carve-out/guia-odm-m365.md#8-migrate-mail-o-assistente-tela-por-tela) |
-| 4 | **OneDrive** | Depende da conta e do OneDrive provisionado no destino | [ODM M365](cenario-1-carve-out/guia-odm-m365.md) |
-| 5 | **M365 Groups, Teams e SharePoint** | Os membros só entram se as contas já estão casadas | [ODM M365](cenario-1-carve-out/guia-odm-m365.md) |
-| 6 | **Power Platform e Power BI** | Dependem das contas e, no Power Platform, do ambiente preparado no destino | [Power Platform](cenario-1-carve-out/guia-odm-power-platform.md) |
+| 1 | **Accounts** | Discovery e Match: tudo depende das contas casadas | [Contas](cenario-1-carve-out/guia-odm-m365-contas.md) |
+| 2 | **Sensitivity Labels** | Rótulos com criptografia precisam estar casados **antes** de copiar conteúdo | [Rótulos](cenario-1-carve-out/guia-odm-m365-rotulos.md) |
+| 3 | **Mailboxes** | O conteúdo mais usado e o que mais demora | [E-mail](cenario-1-carve-out/guia-odm-m365-email.md) |
+| 4 | **OneDrive** | Depende da conta e do OneDrive provisionado no destino | Em breve |
+| 5 | **M365 Groups, Teams e SharePoint** | Os membros só entram se as contas já estão casadas | [Teams e grupos](cenario-1-carve-out/guia-odm-m365-teams-grupos.md) |
+| 6 | **Power Platform e Power BI** | Dependem das contas e, no Power Platform, do ambiente preparado no destino | [Power Platform](cenario-1-carve-out/guia-odm-m365-power-platform.md) |
 | 7 | **Desktop Update Agent** | Ajusta Outlook, OneDrive e Teams no corte | |
 
 ---
@@ -256,7 +258,7 @@ Onde o lab está nessa linha do tempo (o mapa visual completo está em [Objetivo
 | 1 | Duas florestas, dois Entra Connect, `immutableId` igual nos dois tenants | Preparação | ✅ | [README, Fases 1 a 6](../README.md#passo-a-passo) |
 | 2 | Agentes do Directory Sync e migração com SID History | Identidade | ✅ | [README, Fases 8 a 11](../README.md#fase-8-agentes-do-quest-directory-sync) |
 | 3 | Discovery e Match das contas do piloto | Descoberta e piloto | ✅ | [README, Fase 12](../README.md#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) |
-| 4 | Power Platform, do Validate ao cutover | Piloto | ✅ | [Guia do Power Platform](cenario-1-carve-out/guia-odm-power-platform.md) |
+| 4 | Power Platform, do Validate ao cutover | Piloto | ✅ | [Guia do Power Platform](cenario-1-carve-out/guia-odm-m365-power-platform.md) |
 | 5 | Pré-carga de e-mail (27/11) e X500 pelo Entra Connect | Pré-carga | ✅ | [Guia do Entra Connect](cenario-1-carve-out/guia-entra-connect-regras.md) |
 | 6 | Delta 1 de e-mail e nova validação com o kit | Deltas | 🟧 | |
 | 7 | Passada final, Switch e teste do X500 de ponta a ponta | Corte e hypercare | ⬜ | |
@@ -310,7 +312,7 @@ Onde o lab está nessa linha do tempo (o mapa visual completo está em [Objetivo
 | Pré-carga | Evento "unable to set the x500 on the target" | Conta do destino sincronizada do AD local | Levar o X500 pelo AD e pelo Entra Connect ([guia do Entra Connect](cenario-1-carve-out/guia-entra-connect-regras.md#6-o-caso-do-x500)) |
 | Deltas | Itens "faltando" no destino na validação | Chegaram na origem depois da última passada | Conferir a data dos itens contra o *Last Synced*; rodar o delta |
 | Corte | Resposta a e-mail antigo volta com NDR IMCEAEX | X500 ausente no destino | Conferir o X500 e se ele resolve para a caixa certa (o kit faz as duas coisas) |
-| Corte | Fluxo continua rodando na origem depois do "congelamento" | Modo de administração não para automações | Desativar cada fluxo ([guia do Power Platform](cenario-1-carve-out/guia-odm-power-platform.md)) |
+| Corte | Fluxo continua rodando na origem depois do "congelamento" | Modo de administração não para automações | Desativar cada fluxo ([guia do Power Platform](cenario-1-carve-out/guia-odm-m365-power-platform.md)) |
 | Hypercare | Registros do Dataverse sem dono útil | Owner ficou com a conta da migração | Reatribuir em massa antes de desativar a conta |
 
 ---

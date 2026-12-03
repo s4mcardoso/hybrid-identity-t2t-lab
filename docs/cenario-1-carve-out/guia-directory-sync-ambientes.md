@@ -1,6 +1,6 @@
 # Guia de consulta: configurações do ambiente no Quest Directory Sync
 
-Anotações sobre as abas de configuração de um ambiente local (*Environments > selecionar o ambiente > Settings*). Complementa os guias do [template](guia-template-directory-sync.md) e do [workflow](guia-workflow-directory-sync.md).
+Anotações sobre as abas de configuração de um ambiente local (*Environments > selecionar o ambiente > Settings*). Complementa os guias do [template](guia-directory-sync-template.md) e do [workflow](guia-directory-sync-workflow.md).
 
 [Voltar ao README](../../README.md)
 

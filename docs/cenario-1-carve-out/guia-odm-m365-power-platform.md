@@ -1,5 +1,7 @@
 # Guia ODM M365: Migração de Power Platform (Power Apps e Power Automate)
 
+**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · **Power Platform** · OneDrive *(em breve)* · SharePoint *(em breve)*
+
 **Cenário 1: Carve-out (Acme → Nexus)** · lab concluído em 02/12/2026
 
 > A Nexus fazia parte da estrutura da Acme: contas no AD `nexus.lab`, mas usando o tenant da Acme (origem). Agora ela está sendo separada e ganha o próprio tenant (destino). Este guia documenta a migração do Power Platform da Nexus para o tenant novo, do primeiro consentimento ao cutover. O cenário de fusão (as duas empresas num tenant só) será documentado separadamente.
@@ -1030,3 +1032,7 @@ Por isso o cutover usa as **duas** medidas: desativar os fluxos (a única que pa
 - [ ] Fluxos da origem desativados, um por um, com registro
 - [ ] Origem congelada (somente leitura ou modo de administração) e usuários avisados
 - [ ] Conta da migração removida dos co-owners antes de ser desativada
+
+---
+
+**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · **Power Platform** · OneDrive *(em breve)* · SharePoint *(em breve)*

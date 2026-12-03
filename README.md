@@ -75,8 +75,8 @@ flowchart TD
 | Identidade híbrida | Dois Entra Connect Sync, `ms-DS-ConsistencyGuid` como Source Anchor e regras de transformação | ✅ Concluído | [Estratégia de identidade](#estratégia-de-identidade) e [Fases 2 a 6](#fase-2-servidor-de-origem-srv-adc-acme) |
 | Directory Sync | Agentes nas duas florestas, migração com SID History e escopo depois da migração | 🟧 Falta a sincronização de senha | [Fases 8 a 11](#fase-8-agentes-do-quest-directory-sync) e [guias](docs/cenario-1-carve-out/) |
 | ODM M365: contas | Discovery por arquivo, Match por `immutableId` e Map from File | ✅ Concluído | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) |
-| ODM M365: conteúdo | Rótulos, e-mail, OneDrive, Teams, grupos e SharePoint | 🟧 Em andamento | [Guia do ODM M365](docs/cenario-1-carve-out/guia-odm-m365.md) |
-| ODM M365: Power Platform | Do consentimento ao cutover, com a investigação do erro BAP | ✅ Concluído | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) e [guia](docs/cenario-1-carve-out/guia-odm-power-platform.md) |
+| ODM M365: conteúdo | Rótulos, e-mail, OneDrive, Teams, grupos e SharePoint | 🟧 Em andamento | [Visão geral do ODM M365](docs/cenario-1-carve-out/guia-odm-m365.md), com um guia por módulo |
+| ODM M365: Power Platform | Do consentimento ao cutover, com a investigação do erro BAP | ✅ Concluído | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) e [guia](docs/cenario-1-carve-out/guia-odm-m365-power-platform.md) |
 | ODM Active Directory | Estação Windows no `nexus.lab`, agente de dispositivo e ReACL | ⬜ Planejado | |
 | Corte e pós-corte | Delta final, Switch, estações, donos e encerramento das contas de serviço | ⬜ Planejado | |
 | Cenário 2: Fusão | Nexus e Acme num tenant só, com as diferenças em relação ao carve-out | ⬜ Planejado | |
@@ -885,11 +885,11 @@ O SID do `teste.acme1` na Acme é `S-1-5-21-2792967527-818994920-2376679453-1604
 
 #### Template do Directory Sync
 
-Comecei a montar o template `Local to Local SID History Sync` (origem e destino do tipo Local). As opções de cada tela, com o que fazem e quando usar, estão no [guia de consulta do template](docs/cenario-1-carve-out/guia-template-directory-sync.md).
+Comecei a montar o template `Local to Local SID History Sync` (origem e destino do tipo Local). As opções de cada tela, com o que fazem e quando usar, estão no [guia de consulta do template](docs/cenario-1-carve-out/guia-directory-sync-template.md).
 
-O workflow, com as etapas e as escolhas de cada uma, está no [guia de consulta do workflow](docs/cenario-1-carve-out/guia-workflow-directory-sync.md).
+O workflow, com as etapas e as escolhas de cada uma, está no [guia de consulta do workflow](docs/cenario-1-carve-out/guia-directory-sync-workflow.md).
 
-As abas de configuração de cada ambiente (escopo de OUs, filtros, senhas, descoberta) estão no [guia de consulta dos ambientes](docs/cenario-1-carve-out/guia-ambientes-directory-sync.md).
+As abas de configuração de cada ambiente (escopo de OUs, filtros, senhas, descoberta) estão no [guia de consulta dos ambientes](docs/cenario-1-carve-out/guia-directory-sync-ambientes.md).
 
 ---
 
@@ -899,7 +899,7 @@ Com os pré-requisitos prontos, o workflow `Acme para Nexus - SID History` levou
 
 #### Execução
 
-1. Duas execuções em **Test Mode**. A primeira teve um erro no Read da Acme, no backend da Quest, na hora de salvar o controle de USN. A segunda rodou limpa. A análise dos dois logs está no [guia do workflow](docs/cenario-1-carve-out/guia-workflow-directory-sync.md#8-primeira-execução-em-test-mode).
+1. Duas execuções em **Test Mode**. A primeira teve um erro no Read da Acme, no backend da Quest, na hora de salvar o controle de USN. A segunda rodou limpa. A análise dos dois logs está no [guia do workflow](docs/cenario-1-carve-out/guia-directory-sync-workflow.md#8-primeira-execução-em-test-mode).
 2. Snapshot do DC01 e do DC02.
 3. Execução real, sem erros. Trechos do log:
 
@@ -1113,7 +1113,7 @@ Rodei Import e Sync separados do Export para conferir os pending exports antes d
 
 **Objetivo:** migrar o ambiente `LAB-Financeiro` (app model-driven, tabela Dataverse, choice, dois fluxos e conexões) do Tenant Origem para o Tenant B e validar que um usuário comum consegue trabalhar no destino.
 
-O passo a passo completo, com cada tela explicada, a investigação do erro BAP do Validate e o troubleshooting, está no [guia de consulta do ODM Power Platform](docs/cenario-1-carve-out/guia-odm-power-platform.md).
+O passo a passo completo, com cada tela explicada, a investigação do erro BAP do Validate e o troubleshooting, está no [guia de consulta do ODM Power Platform](docs/cenario-1-carve-out/guia-odm-m365-power-platform.md).
 
 Resultado: solução, app, tabela, os 3 registros e os fluxos chegaram ao destino. O teste ponta a ponta passou, e um usuário comum (Teste Nexus 2) abriu o app com uma role própria, criou registro e foi bloqueado ao editar registro de outra pessoa, como a role previa.
 
