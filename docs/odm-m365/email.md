@@ -242,22 +242,58 @@ Com a pasta personalizada, as permissões de pastas que não são de e-mail (com
 
 Ao marcar **Only migrate mail within specified date range**, aparecem dois campos: excluir e-mail antes de uma data e excluir e-mail depois de uma data. Sem marcar, vai todo o histórico.
 
-Um bug conhecido, das notas de versão da Quest: se você preenche uma das datas e depois apaga, o assistente não deixa terminar. A saída é fechar e criar a tarefa de novo.
+> [!IMPORTANT]
+> **Date Range não é o delta.** O incremental o ODM faz sozinho: ao rodar a migração de novo na mesma caixa, ele leva só o que é novo ou mudou desde a passada anterior. O Date Range é um **filtro que exclui e-mail**. Usar a data para "fazer o delta" perde mudanças em itens antigos (um e-mail antigo movido de pasta, por exemplo) e deixa o destino diferente da pré-carga.
 
-**Os três desenhos mais comuns:**
+#### Como a data é contada
+
+| Ponto | Comportamento | Fonte |
+|---|---|---|
+| **Data de fim** | **Não entra** no intervalo. Com fim em 13/07, vai até 13/07 às 00:00, e nada do dia 13 | [Quest KB 231350](https://support.quest.com/on-demand-migration/kb/231350) |
+| **Qual data do item** | O motor usa a data de recebimento; sem ela, a data de criação | [Quest KB 312277](https://support.quest.com/on-demand-migration/kb/312277) |
+| **Contagem na tela** | A coluna de itens a migrar já é calculada com os filtros (data, tipo de conteúdo, pastas) | [Quest KB 312277](https://support.quest.com/on-demand-migration/kb/312277) |
+| **Apagar uma data já preenchida** | Bug conhecido das notas de versão: o assistente não deixa terminar. A saída é fechar e criar a tarefa de novo | Release notes da Quest |
+
+Para lembrar: **o fim é exclusivo**. Quem quer o dia 13 inteiro coloca 14 como fim.
+
+#### Os desenhos mais comuns
 
 | Desenho | Como fica | Quando usar |
 |---|---|---|
 | **Tudo** | Caixa desmarcada | O padrão, quando o cliente não tem regra de guarda e o prazo é confortável |
-| **Só os últimos anos** | Excluir antes de uma data, por exemplo de 5 anos atrás | Cliente com política de guarda de e-mail, ou que quer reduzir volume. O resto fica na origem ou num backup |
-| **Recente primeiro** | Primeira tarefa só com os últimos 30 a 90 dias; depois outra tarefa com o histórico antigo | Prazo apertado: o usuário entra no destino já com o que usa no dia a dia, e o histórico chega nos dias seguintes |
+| **Só os últimos anos** | Excluir antes de uma data, por exemplo de 5 anos atrás | Cliente com política de guarda, ou que quer reduzir volume. O resto fica na origem ou num backup |
+| **Recente primeiro** | Uma tarefa só com os últimos 30 a 90 dias; depois outra com o histórico antigo | Prazo apertado: o usuário entra no destino já com o que usa no dia a dia, e o histórico chega nos dias seguintes |
+| **Antigo para o arquivo morto** | Cenário Primary → Archive, excluindo o que é mais novo que a data de corte | Caixa perto do limite: o histórico vai direto para o arquivo morto do destino |
+
+#### O desenho "recente primeiro", passo a passo
+
+Com o corte numa sexta, 30/01, e as caixas grandes demais para migrar tudo antes:
+
+| Tarefa | Filtro | Quando roda |
+|---|---|---|
+| 1. Recente | Excluir antes de **01/11** | Semanas antes do corte, com deltas até o corte |
+| 2. Histórico | Excluir depois de **01/11** | Depois do corte, com calma |
+
+A **mesma data** é a fronteira das duas tarefas. Como o fim é exclusivo, a tarefa 2 vai até 01/11 às 00:00 e a tarefa 1 começa em 01/11 às 00:00: nada fica de fora e nada se repete. Usar datas diferentes nas duas tarefas é o jeito mais fácil de abrir um buraco no histórico.
+
+Os deltas da tarefa 1 usam o **mesmo filtro** dela. Trocar o filtro entre as passadas de uma mesma tarefa deixa o destino inconsistente, e fica difícil explicar depois por que um item está ou não está lá.
+
+#### Dicas e cuidados
+
+- **O que fica de fora fica só na origem.** Quando a origem for desligada, esse e-mail some, a não ser que tenha sido exportado, retido ou migrado depois. A decisão de não levar o histórico precisa dizer também onde ele vai ficar guardado e por quanto tempo.
+- **Registre a decisão e quem aprovou.** Filtro de data é decisão do cliente (jurídico, compliance, diretoria), não do migrador.
+- **Avise o usuário.** "Seus e-mails anteriores a novembro chegam na semana seguinte ao corte" evita dezenas de chamados de "sumiu meu e-mail".
+- **O filtro também é varredura.** Para saber o que está dentro do intervalo, a ferramenta lê a caixa inteira. Uma passada filtrada é mais leve na cópia, mas não pula a leitura.
+- **Confira a agenda no piloto.** O texto da opção fala em *mail*. Antes de usar em produção, teste no piloto o que acontece com reuniões recorrentes e com reuniões antigas, e conte os itens do calendário dos dois lados.
+- **Mail Sync.** A Quest lançou uma sincronização de mudanças entre origem e destino e diz que ela [reduz a necessidade de filtrar por data nas primeiras tarefas](https://www.quest.com/community/on-demand/f/forum/32937/on-demand-migration---mail-sync---new-feature-spotlight). Vale conferir se a região do cliente já tem esse recurso antes de desenhar um "recente primeiro".
 
 **Exemplos:**
 - Escritório de 80 pessoas, sem regra de guarda e com um mês até o corte: tudo.
-- Distribuidora com política interna de guardar 5 anos de e-mail: excluir o que tem mais de 5 anos, com a decisão registrada.
+- Distribuidora com política interna de guardar 5 anos de e-mail: excluir o que tem mais de 5 anos, com a decisão registrada e a origem retida pelo prazo combinado.
 - Empresa comprada que precisa estar no tenant novo em duas semanas, com caixas de 30 GB: recente primeiro, e o histórico migra depois do corte.
+- Diretor com a caixa perto do limite de 100 GB: Primary → Archive com o que tem mais de 2 anos, numa tarefa separada da principal.
 
-**Padrão que uso:** caixa desmarcada, todo o histórico. Filtro de data só com pedido do cliente ou com prazo que não comporta a migração inteira antes do corte.
+**Padrão que uso:** caixa desmarcada, todo o histórico, em todas as passadas. Filtro de data só com pedido do cliente ou com prazo que não comporta a migração inteira antes do corte, e nunca como substituto do delta.
 
 ### Notification (tela 9)
 
