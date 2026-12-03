@@ -1,6 +1,6 @@
 # Cenário 1: Carve-out (Acme → Nexus)
 
-A Nexus fazia parte do grupo Acme e usava o tenant do grupo. Neste cenário ela sai e ganha um tenant próprio. O passo a passo da identidade (as duas florestas, os dois Entra Connect e o `immutableId` igual nos dois tenants) está no [README principal](../../README.md). Esta pasta reúne os guias de consulta de cada produto, com as opções de tela explicadas, o que foi escolhido no lab e por quê.
+A Nexus fazia parte do grupo Acme e usava o tenant do grupo. Neste cenário ela sai e ganha um tenant próprio. O passo a passo da identidade (as duas florestas, os dois Entra Connect e o `immutableId` igual nos dois tenants) está no [README principal](../../README.md). Os conceitos gerais (fases, estratégias e glossário) estão no [guia geral da migração](../00-guia-geral-migracao-t2t.md). Esta pasta reúne os guias de consulta de cada produto, com as opções de tela explicadas, o que foi escolhido no lab e por quê.
 
 | Guia | O que cobre |
 |---|---|

@@ -23,6 +23,9 @@ Projeto de estudo pessoal. Montei do zero um ambiente com duas florestas Active 
 - O fim de semana de corte e o que o usuário sente na segunda-feira seguinte.
 - Os erros que não estão na documentação, e como investigar um erro sem resposta pronta.
 
+> [!TIP]
+> Nunca participou de uma migração? Comece pelo [guia geral](docs/00-guia-geral-migracao-t2t.md): o que muda de lugar, a ordem dos produtos da Quest, as fases do projeto (pré-carga, deltas, corte, hypercare), big bang x ondas e um glossário.
+
 ### Roteiro
 
 ```mermaid
@@ -103,6 +106,7 @@ O mesmo ambiente vai simular os dois tipos de projeto mais comuns em migração 
 ## Sumário
 
 - [Objetivo e roteiro](#objetivo-e-roteiro)
+- [Guia geral: como funciona uma migração T2T](docs/00-guia-geral-migracao-t2t.md)
 - [Por que fiz este laboratório](#por-que-fiz-este-laboratório)
 - [O que pratiquei](#o-que-pratiquei)
 - [Principais desafios](#principais-desafios)

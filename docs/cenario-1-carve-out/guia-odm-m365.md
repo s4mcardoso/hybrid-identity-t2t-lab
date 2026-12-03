@@ -331,8 +331,8 @@ A caixa do destino só existe se a conta tiver licença com Exchange Online. Est
 > [!CAUTION]
 > **Migrate Safe Sender and Blocked List deixa a migração muito mais lenta.**
 > Ao marcar, o próprio ODM avisa: *"Selecting this option will significantly slow down the migration."*
-> Não marque na pré-carga nem nos deltas. Marque **só na passada final (corte)**.
-> Também não deixe de marcar no corte: sem a lista, e-mail bom volta a cair no lixo eletrônico e vira chamado.
+> Mas não deixe de levar a lista: sem ela, e-mail bom volta a cair no lixo eletrônico e vira chamado.
+> **Em qual passada marcar é decisão de desenho, e não regra da Quest.** A documentação não diz quando usar. Ver a discussão logo abaixo da tabela de padrão.
 
 **O que migrar:**
 
@@ -340,7 +340,7 @@ A caixa do destino só existe se a conta tiver licença com Exchange Online. Est
 |---|---|---|
 | **Mail, Calendar, Contacts, Tasks/Notes** | Os tipos de conteúdo | Sempre os quatro |
 | **Migrate Recoverable Items** | A pasta oculta de itens recuperáveis: o que foi apagado da Lixeira e o que está retido | Só com pedido do jurídico ou do compliance do cliente |
-| **Migrate Safe Sender and Blocked List** | Remetentes confiáveis e bloqueados do usuário | Na passada final. Ao marcar, a própria tela avisa que a migração fica bem mais lenta. Mas não pode faltar: quando some, e-mail bom volta a cair no lixo eletrônico e vira chamado |
+| **Migrate Safe Sender and Blocked List** | Remetentes confiáveis e bloqueados do usuário | Pelo menos na passada final, porque vale o estado do dia do corte. Ao marcar, a própria tela avisa que a migração fica bem mais lenta. Mas não pode faltar: quando some, e-mail bom volta a cair no lixo eletrônico e vira chamado |
 | **Reset Migration** | Ignora o que já foi copiado e faz a migração completa de novo, em vez do delta | Só para corrigir problema |
 | **Refresh Source and Target Accounts** | Relê as contas nos dois tenants antes de migrar, pegando mudança de UPN e de e-mail principal | Sempre. Custa pouco e evita erro de conta desatualizada |
 
@@ -360,7 +360,18 @@ A caixa do destino só existe se a conta tiver licença com Exchange Online. Est
 | Recoverable Items | só com pedido formal | só com pedido formal |
 | Reset Migration | ❌ | ❌ |
 
-Se a origem tiver arquivo morto, crio uma segunda tarefa Archive → Archive depois da principal. A lista de remetentes é configuração da caixa, como a resposta automática: vale o estado do dia do corte, então ela vai junto na passada final.
+Se a origem tiver arquivo morto, crio uma segunda tarefa Archive → Archive depois da principal.
+
+#### Safe Sender: só na passada final ou também antes?
+
+A lista de remetentes é configuração da caixa, como a resposta automática: vale o estado do dia do corte, então ela precisa ir na passada final de qualquer jeito. A dúvida é se ela também deve ir antes. A documentação da Quest não responde, então a tabela acima é a **minha** escolha, e não uma regra.
+
+| Desenho | Como fica | Bom quando |
+|---|---|---|
+| **A. Só na passada final** | Deltas rápidos; a lista chega atualizada no corte | Poucas caixas, ou janela de corte folgada |
+| **B. Na pré-carga e de novo na final** | A pré-carga, sem pressa, já leva a lista; a final só atualiza | Muitas caixas e janela de corte apertada |
+
+O furo do desenho A é que ele joga a opção lenta justamente na janela do corte, quando há menos tempo sobrando. O que decide entre os dois é saber se a segunda passada com a opção fica mais rápida que a primeira, e isso se mede no piloto: anotar a duração de um delta sem a opção, de uma passada com a opção e de uma segunda passada com a opção.
 
 ### Migration Settings (tela 4)
 
