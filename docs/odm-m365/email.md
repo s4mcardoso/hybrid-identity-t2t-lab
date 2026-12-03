@@ -116,7 +116,7 @@ Esta tela cuida do que não é conteúdo: regras, delegações, permissões e co
 | **Migrate Folder Permissions** | Migra as permissões de pasta, como calendário compartilhado | Se a permissão já existir no destino, fica a mais aberta das duas |
 | **Migrate Auto Reply** | Migra a resposta automática e a configuração dela | |
 | **Migrate Litigation Hold Settings** | Liga a retenção no destino quando ela está ligada na origem | Precisa de licença que suporte retenção. A Quest recomenda usar só na última passada, para a pasta de itens recuperáveis não crescer a cada delta |
-| **Synchronize x500 Addresses** | Copia e sincroniza os endereços X500 | Vem marcada. Sem ela, responder e-mail ou reunião antiga pode voltar com NDR, e o X500 teria que ser feito à mão |
+| **Synchronize x500 Addresses** | Copia e sincroniza os endereços X500 | Vem marcada. Sem ela, responder e-mail ou reunião antiga pode voltar com NDR, e o X500 teria que ser feito à mão. Em conta sincronizada do AD local, o ODM não consegue gravar e gera um aviso por caixa em toda passada, mesmo com o X500 já presente (ver [o delta no laboratório](#2-o-delta-no-laboratório)) |
 | **Synchronize Calendar Deletes** | Reunião apagada na origem também some no destino | Vem marcada e só aparece com Migrate Calendar ligado |
 
 **Exemplos:**
@@ -341,6 +341,78 @@ A fila existe porque o Microsoft 365 limita o volume de chamadas por tenant (thr
 - Diretoria (VIP) e histórico antigo na mesma fila: diretoria com prioridade *High*, histórico antigo com *Low*.
 
 **Padrão que uso:** *Run later* nas ondas, para revisar antes de começar; *Schedule* no delta do corte; prioridade *Medium*, com *High* só para VIP e corte e *Low* para histórico antigo.
+
+
+---
+
+## 2. O delta no laboratório
+
+**Objetivo:** levar para o destino o que chegou na origem depois da pré-carga de 27/11 e provar, com o kit de validação, que o destino ficou igual à origem.
+
+**Pré-requisitos:** a pré-carga feita, o X500 já resolvido pelo Entra Connect ([guia do Entra Connect](../entra-connect/regras-e-x500.md)) e um e-mail de teste do Teste Nexus 1 para o Teste Nexus 2, enviado na origem antes do delta, para o teste do X500 depois do Switch.
+
+### 2.1 A validação antes do delta: o que faltava
+
+Uma semana depois da pré-carga, o kit mostrou falhas nas camadas Pastas e Amostra. A data de cada e-mail não encontrado explicou todas:
+
+| E-mail não encontrado no destino | Data | Depois do *Last Synced* (27/11, 23:50 UTC)? |
+|---|---|---|
+| Notificações *Nova despesa* do fluxo do Power Platform | 30/11 a 02/12 | Sim |
+| *You've joined the Projeto Nexus - Grupo* | 30/11 | Sim |
+| *You now have Audio Conferencing...* | 26/11 | Não, e **foi encontrado** |
+
+Para lembrar: antes de tratar uma falha de validação como erro de migração, compare a data dos itens com o *Last Synced* da caixa. Item mais novo que a última passada é trabalho para o delta.
+
+### 2.2 A tarefa
+
+| Escolha | Valor |
+|---|---|
+| Nome | `Piloto \| Onda 1 \| E-mail delta 1` |
+| Template | `Mail - Pré-carga padrão`, com *Go to Summary step* desmarcado para revisar tela por tela |
+| Licensing Plan | Desmarcado (as contas já tinham licença) |
+| Migration Options | Os quatro tipos de conteúdo e Refresh marcados; Recoverable Items, Safe Sender e Reset desmarcados |
+| Migration Settings | Rules, Delegation, Automapping, Folder Permissions, x500 e Calendar Deletes marcados; Auto Reply e Litigation Hold desmarcados |
+| Mail Flow | Manage, Apply, *From target to source* |
+| Date Range | Desmarcado |
+
+### 2.3 O resultado
+
+| Item | Resultado |
+|---|---|
+| Duração | 15 minutos para as 3 caixas (cerca de 4 minutos por caixa, para copiar de 2 a 8 itens). Quase todo o tempo é preparação, não cópia |
+| Caixas | 3 *Migrated*, nenhuma *Failed* ou *Migrated with Issues* |
+| Eventos | 247 informativos, 3 resumos (um por caixa) e 3 avisos |
+
+**Os 3 avisos:** *"The object is on-premise mastered and it is unable to set the x500 on the target."* Um por caixa, a mesma mensagem da pré-carga. O ODM **não confere se o X500 já existe** antes de tentar gravar: tenta, o Exchange Online recusa porque a conta é sincronizada, e ele registra o aviso. Nas 3 caixas o X500 já estava lá, vindo do AD, e o kit confirmou.
+
+> [!TIP]
+> Em projeto com contas sincronizadas, esse aviso aparece em toda passada e em toda caixa. Numa onda de 500 caixas, são 500 avisos iguais, e um aviso de verdade se perde no meio. O desenho que eu usaria: resolver o X500 pelo AD antes da pré-carga, conferir com o kit e desmarcar *Synchronize x500 Addresses* no template de delta, com o motivo registrado.
+
+### 2.4 A validação depois do delta
+
+| Usuário | Resultado |
+|---|---|
+| **Teste Nexus 2** | 100%: pastas, itens do kit e amostra. O e-mail *Teste X500 - responder depois do corte* chegou, achado pelo Message-ID |
+| **Teste Nexus 3** | Tudo OK. A Inbox do destino tem 1 a mais: o aviso de grupo que o próprio destino gerou |
+| **Teste Nexus 1** | Amostra toda encontrada e itens do kit OK, mas diferença na contagem da Inbox (26 x 20) e dos calendários |
+| **X500 (os 3)** | Presente e resolvendo para a caixa certa no destino |
+
+**O caso do Teste Nexus 1.** Ele foi a única conta aberta no Outlook na web, para enviar o e-mail de teste. O primeiro acesso configurou idioma e fuso e criou o calendário *United States holidays* (88 itens) na origem. A diferença nas contagens está nesses itens:
+
+| Pasta | Estatística do Exchange (o que o kit compara) | Mensagens e eventos reais (Graph) |
+|---|---|---|
+| Inbox | 26 | 12 |
+| Calendários | 99 | 87 |
+
+A estatística de pasta conta também itens ocultos que o Outlook cria. Todos os e-mails reais da amostra foram encontrados no destino, e as duas contas que não foram abertas deram 100%. A conclusão é que a diferença está em itens de sistema criados pelo primeiro acesso, e não em e-mail perdido. É uma conclusão por evidência, e não uma conferência item por item.
+
+### 2.5 Lições do delta
+
+1. **Data antes de diagnóstico.** Item que falta e é mais novo que a última passada não é erro: é o delta.
+2. **O template garante as mesmas escolhas em todas as passadas.** Mas revise tela por tela na primeira vez, porque ele pode ter escolhas de pré-carga que não servem para o delta.
+3. **Aviso repetido em toda caixa costuma ser de configuração, não de conteúdo.** Leia um, entenda e decida se ele deve continuar aparecendo.
+4. **Entrar na caixa do usuário muda a caixa.** O primeiro acesso cria itens. Num piloto, valide antes de entrar como o usuário, ou use uma conta só para testes de uso.
+5. **Contagem de pasta não é contagem de mensagens.** Para comparar o que o usuário vê, conte mensagens e eventos, e não a estatística da pasta.
 
 ---
 
