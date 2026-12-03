@@ -1,8 +1,8 @@
 # Guia de consulta: workflow do Quest Directory Sync
 
-Anotações que fiz enquanto montava o workflow `Acme para Nexus - SID History` no laboratório. Complementa o [guia do template](guia-directory-sync-template.md).
+Anotações que fiz enquanto montava o workflow `Acme para Nexus - SID History` no laboratório. Complementa o [guia do template](template.md).
 
-[Voltar ao README](../../README.md)
+**Directory Sync:** [Visão geral](README.md) · [Ambientes](ambientes.md) · [Template](template.md) · **Workflow**
 
 ---
 
@@ -36,7 +36,7 @@ Para lembrar: lê, compara, embala, entrega. Nada muda no destino até o Write T
 
 ## Ambientes
 
-![Seleção de ambientes do workflow](img/34-workflow-ambientes.png)
+![Seleção de ambientes do workflow](../img/34-workflow-ambientes.png)
 
 Selecionei os dois ambientes, e não só a origem. O workflow precisa ler a Acme para saber quem migrar e ler a Nexus para a etapa de correspondência conferir se a conta já existe lá. E o Write To grava na Nexus.
 
@@ -46,7 +46,7 @@ Para lembrar: não dá para arrumar a casa nova sem olhar dentro dela antes.
 
 ## Tipo de workflow
 
-![Tipos de workflow](img/35-workflow-tipo.png)
+![Tipos de workflow](../img/35-workflow-tipo.png)
 
 O tipo só define o conjunto de etapas de partida. Depois dá para personalizar.
 
@@ -93,7 +93,7 @@ One-way sync, porque é uma migração da Acme para a Nexus.
 
 ## Tela das etapas
 
-![Etapas do workflow](img/36-workflow-etapas.png)
+![Etapas do workflow](../img/36-workflow-etapas.png)
 
 À esquerda ficam as peças disponíveis, que podem ser arrastadas para o workflow. À direita fica o workflow, que no one-way já vem com Read From, Match Objects, Stage Data e Write To. Cada etapa tem um botão Select para configurar, dá para reordenar arrastando e remover pelo X.
 
@@ -118,7 +118,7 @@ Selecionei os dois ambientes, Acme-AD e Nexus-AD. A Acme para saber quem migrar,
 
 ## 2. Match Objects
 
-![Configuração do Match Objects](img/37-workflow-match.png)
+![Configuração do Match Objects](../img/37-workflow-match.png)
 
 ### O que é
 
@@ -165,7 +165,7 @@ Como nenhum desses atributos do `teste.acme1` existe na Nexus, o esperado é nã
 
 ### Invalid Mappings
 
-![Invalid Mappings](img/44-workflow-invalid-mappings.png)
+![Invalid Mappings](../img/44-workflow-invalid-mappings.png)
 
 A primeira tela listou 67 mapeamentos inválidos: `altRecipient`, `authOrig`, `dLMemRejectPerms`, `extensionAttribute1` a `15` e outros. São todos atributos do Exchange. Eles só existem no AD depois da extensão de schema que o Exchange faz, e o lab não tem isso. A Quest ignora esses mapeamentos sem afetar o workflow.
 
@@ -180,7 +180,7 @@ Servidor Exchange completo no lab não vale a pena para o meu foco (migração d
 
 ### Target domain
 
-![Domínio de destino](img/45-workflow-target-domain.png)
+![Domínio de destino](../img/45-workflow-target-domain.png)
 
 Em qual domínio as contas nascem. Numa floresta com vários domínios dá para escolher; no lab só existe o `nexus.lab`.
 
@@ -197,11 +197,11 @@ Para lembrar: quem muda de domínio ganha sobrenome novo, e o `sIDHistory` guard
 
 ### OUs de origem
 
-Escolhi a `Migrar-Nexus`. A lista vinha vazia até eu adicionar OUs ao escopo dos ambientes (ver o [guia dos ambientes](guia-directory-sync-ambientes.md#organizational-units)).
+Escolhi a `Migrar-Nexus`. A lista vinha vazia até eu adicionar OUs ao escopo dos ambientes (ver o [guia dos ambientes](ambientes.md#organizational-units)).
 
 ### OU de destino e opções
 
-![OU de destino](img/46-workflow-target-ou.png)
+![OU de destino](../img/46-workflow-target-ou.png)
 
 Dá para mandar usuários, grupos, contatos e devices para OUs diferentes, o que ajuda quando o destino organiza o AD por tipo, com GPOs e delegação próprias. No lab usei a `Migrados-Acme` para todos.
 
@@ -217,7 +217,7 @@ No lab: default container e proteção desligada, porque nenhuma OU nova é cria
 
 ### Resumo
 
-![Resumo do Stage Data](img/47-workflow-stage-resumo.png)
+![Resumo do Stage Data](../img/47-workflow-stage-resumo.png)
 
 ---
 
@@ -231,7 +231,7 @@ Para lembrar: Read From é quem eu leio, Write To é quem eu mexo. Numa migraç�
 
 ## 5. Aba General
 
-![Aba General do workflow](img/48-workflow-general.png)
+![Aba General do workflow](../img/48-workflow-general.png)
 
 | Opção | O que faz | Quando usar |
 |---|---|---|
@@ -249,7 +249,7 @@ No lab: primeira execução com Test Mode ligado e Skip Scripts marcado. Depois 
 
 ## 6. Aba Schedule
 
-![Aba Schedule do workflow](img/49-workflow-schedule.png)
+![Aba Schedule do workflow](../img/49-workflow-schedule.png)
 
 | Opção | O que faz | Quando usar |
 |---|---|---|
@@ -370,9 +370,12 @@ Para lembrar: o SID é o RG novo; o sIDHistory é o RG antigo guardado no bolso.
 
 Login como `NEXUS\teste.acme1` no `SRV-ODMAD-Nexus`. A mensagem *"The user's password must be changed before signing in"* só aparece quando a senha digitada está certa, então ela já confirma que a senha padrão do template foi aplicada.
 
-![Acesso à pasta Financeiro com o usuário da Nexus](img/50-validacao-sid-history.png)
+![Acesso à pasta Financeiro com o usuário da Nexus](../img/50-validacao-sid-history.png)
 
 O `whoami` mostra `nexus\teste.acme1`, a pasta `\\DC01-ACME\Financeiro` abriu e o arquivo `teste-migração` foi criado, então a permissão de modificação também veio pelo SID antigo.
 
 O teste foi feito no servidor membro e não no DC, porque um usuário comum não tem permissão de logon local num controlador de domínio.
 
+---
+
+**Directory Sync:** [Visão geral](README.md) · [Ambientes](ambientes.md) · [Template](template.md) · **Workflow**

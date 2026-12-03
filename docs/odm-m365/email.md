@@ -1,10 +1,10 @@
 # Guia ODM M365: E-mail (Mailboxes)
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · **E-mail** · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · **E-mail** · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
 
 **Objetivo:** migrar caixas de correio (e-mail, calendário, contatos, tarefas, regras e permissões) com pré-carga, deltas e encaminhamento, entendendo cada tela do assistente Migrate Mail.
 
-**Pré-requisitos:** contas casadas ([Contas](guia-odm-m365-contas.md)), licença com Exchange Online nos dois lados, rótulos resolvidos se houver criptografia ([Rótulos](guia-odm-m365-rotulos.md)) e a [foto do destino](guia-odm-m365.md#4-validação-a-foto-do-destino-antes-de-migrar) tirada com o kit de validação. Em contas sincronizadas do AD local, o X500 precisa vir pelo Entra Connect ([guia do Entra Connect](guia-entra-connect-regras.md#6-o-caso-do-x500)).
+**Pré-requisitos:** contas casadas ([Contas](contas.md)), licença com Exchange Online nos dois lados, rótulos resolvidos se houver criptografia ([Rótulos](rotulos.md)) e a [foto do destino](README.md#4-validação-a-foto-do-destino-antes-de-migrar) tirada com o kit de validação. Em contas sincronizadas do AD local, o X500 precisa vir pelo Entra Connect ([guia do Entra Connect](../entra-connect/regras-e-x500.md#6-o-caso-do-x500)).
 
 ---
 
@@ -27,7 +27,7 @@ Esse desenho deixa o corte rápido, porque no fim de semana só falta copiar alg
 
 ### Licensing Plan (tela 2)
 
-![Licensing Plan](img/58-migrate-mail-licensing.png)
+![Licensing Plan](../img/58-migrate-mail-licensing.png)
 
 A caixa do destino só existe se a conta tiver licença com Exchange Online. Esta tela deixa o ODM atribuir a licença durante a migração.
 
@@ -46,7 +46,7 @@ A caixa do destino só existe se a conta tiver licença com Exchange Online. Est
 
 ### Migration Options (tela 3)
 
-![Migration Options](img/59-migrate-mail-options.png)
+![Migration Options](../img/59-migrate-mail-options.png)
 
 **Migration Scenario**, de onde para onde:
 
@@ -104,7 +104,7 @@ O furo do desenho A é que ele joga a opção lenta justamente na janela do cort
 
 ### Migration Settings (tela 4)
 
-![Migration Settings](img/60-migrate-mail-settings.png)
+![Migration Settings](../img/60-migrate-mail-settings.png)
 
 Esta tela cuida do que não é conteúdo: regras, delegações, permissões e configurações da caixa. É onde o usuário mais sente falta de algo depois do corte.
 
@@ -154,9 +154,9 @@ Durante o projeto a caixa continua protegida, porque a origem segue com a reten�
 
 ### Sensitivity labels (tela 5)
 
-![Sensitivity labels](img/61-migrate-mail-labels.png)
+![Sensitivity labels](../img/61-migrate-mail-labels.png)
 
-O fluxo completo de rótulos, que vem antes da migração, está no [guia de rótulos](guia-odm-m365-rotulos.md). Resumo:
+O fluxo completo de rótulos, que vem antes da migração, está no [guia de rótulos](rotulos.md). Resumo:
 
 Rótulos de confidencialidade (sensitivity labels) são as etiquetas do Microsoft Purview, como "Confidencial" ou "Uso interno". Alguns rótulos também **criptografam** o e-mail, e essa criptografia é amarrada ao tenant de origem. Se o e-mail chega ao destino ainda criptografado com a chave da origem, o usuário perde o acesso a ele quando a origem é desligada. É esse o aviso em vermelho da tela.
 
@@ -181,7 +181,7 @@ A caixa só funciona depois de um fluxo próprio, que precisa ser feito antes da
 
 ### Mail Flow (tela 6)
 
-![Mail Flow](img/62-migrate-mail-flow.png)
+![Mail Flow](../img/62-migrate-mail-flow.png)
 
 Durante o projeto o usuário tem duas caixas: a da origem, que ele usa, e a do destino, que está sendo preenchida. Esta tela decide para onde vai um e-mail que cai na caixa "errada".
 
@@ -214,7 +214,7 @@ Durante o projeto o usuário tem duas caixas: a da origem, que ele usa, e a do d
 
 ### Mail Folders (tela 7)
 
-![Mail Folders](img/63-migrate-mail-folders.png)
+![Mail Folders](../img/63-migrate-mail-folders.png)
 
 Decide quais pastas migram e onde elas caem no destino.
 
@@ -238,7 +238,7 @@ Com a pasta personalizada, as permissões de pastas que não são de e-mail (com
 
 ### Date Range (tela 8)
 
-![Date Range](img/64-migrate-mail-date-range.png)
+![Date Range](../img/64-migrate-mail-date-range.png)
 
 Ao marcar **Only migrate mail within specified date range**, aparecem dois campos: excluir e-mail antes de uma data e excluir e-mail depois de uma data. Sem marcar, vai todo o histórico.
 
@@ -261,7 +261,7 @@ Um bug conhecido, das notas de versão da Quest: se você preenche uma das datas
 
 ### Notification (tela 9)
 
-![Notification](img/66-migrate-mail-notification.png)
+![Notification](../img/66-migrate-mail-notification.png)
 
 Manda um e-mail quando a tarefa termina (**Send notification email once the task is completed**), ou só quando ela falha (**Only in a case of failure**), para os endereços em **Recipients**. O campo já vem com o e-mail de quem está logado.
 
@@ -269,7 +269,7 @@ Manda um e-mail quando a tarefa termina (**Send notification email once the task
 
 ### Reporting (tela 10)
 
-![Reporting](img/65-migrate-mail-reporting.png)
+![Reporting](../img/65-migrate-mail-reporting.png)
 
 | Opção | O que faz | Padrão |
 |---|---|---|
@@ -288,7 +288,7 @@ Manda um e-mail quando a tarefa termina (**Send notification email once the task
 
 ### Schedule (tela 11)
 
-![Schedule](img/67-migrate-mail-schedule.png)
+![Schedule](../img/67-migrate-mail-schedule.png)
 
 | Opção | O que faz | Quando usar |
 |---|---|---|
@@ -308,4 +308,4 @@ A fila existe porque o Microsoft 365 limita o volume de chamadas por tenant (thr
 
 ---
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · **E-mail** · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · **E-mail** · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*

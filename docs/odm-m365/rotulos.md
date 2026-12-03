@@ -1,10 +1,10 @@
 # Guia ODM M365: Rótulos de confidencialidade
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · **Rótulos** · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · **Rótulos** · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
 
 **Objetivo:** garantir que o conteúdo protegido por rótulos com criptografia continue abrindo no destino depois que a origem for desligada.
 
-**Pré-requisitos:** contas casadas ([Contas](guia-odm-m365-contas.md)), acesso ao Microsoft Purview nos dois tenants e os consentimentos de rótulos (Read e Write) dados no Quest On Demand.
+**Pré-requisitos:** contas casadas ([Contas](contas.md)), acesso ao Microsoft Purview nos dois tenants e os consentimentos de rótulos (Read e Write) dados no Quest On Demand.
 
 ---
 
@@ -44,7 +44,7 @@ Se a origem não usa rótulos com criptografia, registre que verificou e siga se
 4. **Casar** (Match) cada rótulo da origem com o do destino, por seleção ou por arquivo.
 5. Só então migrar o conteúdo com a opção de rótulos marcada: **Process emails and calendar items sensitivity labels** no e-mail, e a opção equivalente no OneDrive, no SharePoint e no Teams.
 
-![Rótulos descobertos na origem](img/68-labels-descobertos.png)
+![Rótulos descobertos na origem](../img/68-labels-descobertos.png)
 
 ### Match Selected ou Match from File (rótulos)
 
@@ -78,4 +78,4 @@ No lab, a descoberta achou 3 rótulos ativos na origem: *Confidential - Finance*
 
 ---
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · **Rótulos** · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · **Rótulos** · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*

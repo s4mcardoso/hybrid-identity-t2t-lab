@@ -1,10 +1,10 @@
 # Guia ODM M365: Teams e grupos
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · **Teams e grupos** · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · **Teams e grupos** · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
 
 **Objetivo:** migrar Teams, grupos do Microsoft 365 e grupos de segurança, escolhendo o caminho certo para cada tipo e preparando o destino antes do conteúdo.
 
-**Pré-requisitos:** contas casadas ([Contas](guia-odm-m365-contas.md)), porque membros, donos e a autoria das mensagens dependem do casamento; licença de Teams no destino.
+**Pré-requisitos:** contas casadas ([Contas](contas.md)), porque membros, donos e a autoria das mensagens dependem do casamento; licença de Teams no destino.
 
 ---
 
@@ -38,7 +38,7 @@ O fluxo de um Team é sempre:
 3. **Provision**: cria a estrutura no destino.
 4. **Migrate**: leva o conteúdo.
 
-![Teams descobertos](img/69-teams-descoberta.png)
+![Teams descobertos](../img/69-teams-descoberta.png)
 
 **A coluna Migration State depois do Discover:**
 
@@ -60,7 +60,7 @@ No lab, os 13 Teams de demonstração aparecem como *Exists in target* porque os
 
 #### Provision Options (tela 1)
 
-![Provision Options](img/70-teams-provision-options.png)
+![Provision Options](../img/70-teams-provision-options.png)
 
 Se o Team não existe no destino, ele é criado com o nome original. As opções abaixo só valem para os Teams que colidem com um nome que já existe no destino.
 
@@ -76,7 +76,7 @@ Para dar outro nome ao Team no destino (por exemplo, "Projeto Nexus" virar "PRJ 
 
 #### Filter Options (tela 2)
 
-![Filtro do Provision](img/71-teams-provision-filter.png)
+![Filtro do Provision](../img/71-teams-provision-filter.png)
 
 Filtra o que é provisionado, por exemplo para pular canais arquivados ou com certo nome.
 
@@ -94,13 +94,13 @@ São 13 telas. As de SharePoint tratam o site que existe por trás de cada Team.
 
 #### Start (tela 1)
 
-![Start](img/79-teams-migrate-start.png)
+![Start](../img/79-teams-migrate-start.png)
 
 **Nome:** `Piloto | Onda 1 | Teams | Conteúdo`. Na primeira vez, as duas caixas ficam desmarcadas. No fim do assistente, salve a configuração como template (**Teams - Conteúdo padrão**). Nas ondas seguintes, marque **Use the settings from an existing template** e **Go to Summary step**, e a tarefa sai em segundos com o mesmo padrão.
 
 #### Migration Options (tela 2)
 
-![Migration Options](img/72-teams-migration-options.png)
+![Migration Options](../img/72-teams-migration-options.png)
 
 A tela mais importante do assistente. No print, Team Membership e o term group ainda estão desmarcados; a tabela mostra o padrão final.
 
@@ -122,7 +122,7 @@ A tela mais importante do assistente. No print, Team Membership e o term group a
 
 #### SP Permission Options (tela 3)
 
-![SP Permission Options](img/73-teams-sp-permission.png)
+![SP Permission Options](../img/73-teams-sp-permission.png)
 
 | Opção | Padrão | Por quê |
 |---|---|---|
@@ -133,7 +133,7 @@ A tela mais importante do assistente. No print, Team Membership e o term group a
 
 #### SP Sensitivity Labels (tela 4)
 
-![SP Sensitivity Labels](img/74-teams-sp-labels.png)
+![SP Sensitivity Labels](../img/74-teams-sp-labels.png)
 
 **Atenção: vem marcado por padrão.** Desmarque **Process document sensitivity labels** enquanto o fluxo de rótulos da seção 6 não estiver pronto (consentimento AIP e Match dos rótulos). Marcado antes disso, gera erro ou deixa arquivo sem rótulo.
 
@@ -145,7 +145,7 @@ A própria tela avisa que só os rótulos aplicados a arquivos do SharePoint sã
 
 #### SP List Options (tela 5)
 
-![SP List Options](img/75-teams-sp-list-options.png)
+![SP List Options](../img/75-teams-sp-list-options.png)
 
 | Opção | Padrão | O que é |
 |---|---|---|
@@ -170,7 +170,7 @@ Define quantas versões de cada arquivo migram. O mesmo raciocínio do OneDrive:
 
 #### SP Filter Options (tela 7)
 
-![SP Filter Options](img/76-teams-sp-filter.png)
+![SP Filter Options](../img/76-teams-sp-filter.png)
 
 Filtra os itens de listas e bibliotecas, por exemplo só arquivos modificados depois de uma data ou sem certa extensão.
 
@@ -180,7 +180,7 @@ Filtra os itens de listas e bibliotecas, por exemplo só arquivos modificados de
 
 #### Archiving Options (tela 8)
 
-![Archiving Options](img/77-teams-archiving.png)
+![Archiving Options](../img/77-teams-archiving.png)
 
 | Opção | O que faz | Quando usar |
 |---|---|---|
@@ -193,7 +193,7 @@ Filtra os itens de listas e bibliotecas, por exemplo só arquivos modificados de
 
 #### Filter Options (tela 9)
 
-![Filter Options](img/78-teams-filter.png)
+![Filter Options](../img/78-teams-filter.png)
 
 Diferente da SP Filter: esta filtra o lado Teams, canais e **mensagens**, por exemplo só mensagens a partir de uma data ou pulando certos canais.
 
@@ -221,4 +221,4 @@ Confira nome, tenants, prioridade e início. Marque **Save task settings as a te
 
 ---
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · **Teams e grupos** · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · **Teams e grupos** · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*

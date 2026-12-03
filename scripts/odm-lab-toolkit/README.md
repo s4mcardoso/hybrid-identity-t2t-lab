@@ -93,5 +93,5 @@ Um arquivo só, `odm-lab-toolkit.ps1`, dividido em seções: configuração, fun
 
 ## Ver também
 
-- [Guia ODM M365: Power Platform](../../docs/cenario-1-carve-out/guia-odm-m365-power-platform.md), onde o toolkit aparece nos pré-requisitos.
-- [Passo 7 do guia](../../docs/cenario-1-carve-out/guia-odm-m365-power-platform.md#passo-7-validate-): a investigação do erro *"() BAP returned unusable environment metadata"* que deu origem à opção 6.
+- [Guia ODM M365: Power Platform](../../docs/odm-m365/power-platform.md), onde o toolkit aparece nos pré-requisitos.
+- [Passo 7 do guia](../../docs/odm-m365/power-platform.md#passo-7-validate-): a investigação do erro *"() BAP returned unusable environment metadata"* que deu origem à opção 6.

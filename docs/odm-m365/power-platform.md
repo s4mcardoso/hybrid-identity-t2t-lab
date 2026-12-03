@@ -1,6 +1,6 @@
 # Guia ODM M365: Migração de Power Platform (Power Apps e Power Automate)
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · **Power Platform** · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · **Power Platform** · OneDrive *(em breve)* · SharePoint *(em breve)*
 
 **Cenário 1: Carve-out (Acme → Nexus)** · lab concluído em 02/12/2026
 
@@ -377,7 +377,7 @@ Ao final, o **Getting Started** mostra ✅ em Grant Consent Check, Connect to Po
 
    O conflito de nome era o **Contoso (default)**, como esperado: os dois tenants Developer têm um Default com esse nome. Como o Default fica fora do escopo, não há impacto.
 
-![Aba Environments depois da discovery](img/pp-01-environments-descobertos.png)
+![Aba Environments depois da discovery](../img/pp-01-environments-descobertos.png)
 
    Colunas que importam na leitura:
    - **Migration Ready / Validated:** vazios até rodar o Validate (Passo 7).
@@ -439,7 +439,7 @@ Environments > marcar o ambiente > **Validate**. Não altera nada, só verifica.
 | Warning | *Unmanaged Developer environments are deprecated...* | LAB-Financeiro | Ver prazo em 3.3 |
 | Warning | *Environment validation did not complete successfully* | LAB-Financeiro | Consequência dos erros acima |
 
-![Validate: erro "() BAP returned unusable environment metadata" na solução Lab T2T](img/pp-02-validate-erro-bap.png)
+![Validate: erro "() BAP returned unusable environment metadata" na solução Lab T2T](../img/pp-02-validate-erro-bap.png)
 
 **Repetição sem mudanças (18:30):** mesmos 3 erros e 3 warnings. Falha transitória descartada; a causa está no estado do ambiente.
 
@@ -512,11 +512,11 @@ Evidências coletadas no caminho (H3):
 
 O Default do destino estava sem Dataverse. A página do ambiente mostra o card **Add Dataverse**:
 
-![Ambiente Default do destino sem Dataverse](img/pp-03-default-destino-sem-dataverse.png)
+![Ambiente Default do destino sem Dataverse](../img/pp-03-default-destino-sem-dataverse.png)
 
 Admin center > Environments > Default do destino > **Add Dataverse** (idioma e moeda padrão, sem apps de exemplo). A operação é **irreversível**: no lab foi aceitável; no cliente, só com aprovação de quem administra o tenant.
 
-![Painel Add Dataverse no Default do destino](img/pp-04-add-dataverse-default-destino.png)
+![Painel Add Dataverse no Default do destino](../img/pp-04-add-dataverse-default-destino.png)
 
 Depois: conferir que a conta delegada ficou como System Administrator no Default do destino (veio automático, por ser Environment Admin), rodar **Discover All Contents** com Discover Target (o warning de catálogo sumiu) e validar de novo.
 
@@ -530,7 +530,7 @@ Depois: conferir que a conta delegada ficou como System Administrator no Default
 | ⚠️ *Solution 'AI Sample Data' is Microsoft Solution and not supported for migration* | Esperado: solução da Microsoft, fora do escopo |
 | ⚠️ *Environment validation has failed* | O ambiente fica com o pior status dos itens; aqui, por causa da AI Sample Data |
 
-![Validate depois da correção: as duas dependências encontradas no destino](img/pp-05-validate-dependencias-ok.png)
+![Validate depois da correção: as duas dependências encontradas no destino](../img/pp-05-validate-dependencias-ok.png)
 
 **Causa raiz:** a validação de dependências Microsoft usa o catálogo do **Default do destino**. Sem Dataverse nele, a consulta à BAP volta sem metadados e o ODM registra *"() BAP returned unusable environment metadata"*. O warning *"Unable to access default target environment..."* da primeira discovery era o sintoma, e foi classificado cedo demais como inofensivo.
 
@@ -556,7 +556,7 @@ Altera a **origem** (exige aceite). Exige a role **Migration Power Platform Reme
 | **Grant admin access to flows outside Dataverse** | Dá acesso de admin à conta de serviço em fluxos antigos guardados fora do Dataverse | Comum em tenant antigo | Fluxos de 2019 que não aparecem na Default Solution. Sem essa opção o ODM não consegue empacotá-los | ⬜ (o Fluxo Solto já está no Dataverse) |
 | **Create Dataverse if missing** | Cria Dataverse em ambiente que não tem | Rara | Ambiente antigo só com canvas apps e fluxos, sem banco. Consome capacidade, exige aprovação de licenciamento | ⬜ |
 
-![Remediation Options no assistente do Remediate](img/pp-06-remediate-opcoes.png)
+![Remediation Options no assistente do Remediate](../img/pp-06-remediate-opcoes.png)
 
 **Resultado no lab (01/12, 11:04):**
 - 1ª tentativa (10:57): falhou porque o operador não tinha a role **Migration Power Platform Remediator** (Troubleshooting #20). Nem o Platform Administrator da organização inclui essa role; ela é atribuída explicitamente em Settings > Access Control.
@@ -589,7 +589,7 @@ Environments > marcar o ambiente > **Provision**. Assistente de 7 etapas. Valore
 | Permissions | **Set the default target admin user** | ✅ `svc-odm-pp@<tenant-destino>` | Vira System Administrator no Dataverse do ambiente novo, necessário para o Migrate |
 | Permissions | Environment access permissions | **Add from source** | Aditivo, não tira acesso de ninguém. *Update from source* sobrescreve |
 
-![Provision: opção de gerar subdomínio automaticamente](img/pp-07-provision-subdominio.png)
+![Provision: opção de gerar subdomínio automaticamente](../img/pp-07-provision-subdominio.png)
 
 **Resultado no lab (11:48 a 11:49):**
 
@@ -633,7 +633,7 @@ Environments > marcar o ambiente > **Provision**. Assistente de 7 etapas. Valore
 | Microsoft Dataverse | Existem **dois** com o mesmo nome. Usar o de **ícone verde** (`shared_commondataserviceforapps`); o cinza é o legado (`shared_commondataservice`). Confirmar pelo nome interno na URL da conexão | `Dataverse - LAB-Financeiro (svc-odm-pp)` | Oauth |
 | Office 365 Outlook | Precisa de caixa de correio na conta | `Outlook - LAB-Financeiro (svc-odm-pp)` | Oauth |
 
-![Dois conectores Microsoft Dataverse com o mesmo nome: o verde é o atual](img/pp-08-dois-conectores-dataverse.png)
+![Dois conectores Microsoft Dataverse com o mesmo nome: o verde é o atual](../img/pp-08-dois-conectores-dataverse.png)
 
 **10.3 Discover Target Connections:** Environments > marcar o ambiente > More > **Discover Target Connections**. Resultado: *Discovered 2 target connections for environment 'LAB-Financeiro'*. A aba **TargetConnections** do relatório passa a listar os IDs.
 
@@ -647,12 +647,12 @@ shared-office365-<guid-da-conexão-na-origem>,<id-da-conexão-no-destino>
 
 - Os cabeçalhos são comparados ao pé da letra: **com espaços**. A primeira tentativa com `SourceConnectionId,TargetConnectionId` falhou com *"The following columns are missing in the .csv file: Source Connection Id..."* (Troubleshooting #22).
 
-![Match Connections From File: erro de cabeçalho do CSV](img/pp-09-match-erro-cabecalho.png)
+![Match Connections From File: erro de cabeçalho do CSV](../img/pp-09-match-erro-cabecalho.png)
 - Os IDs podem vir em dois formatos (com prefixo `shared-...` ou GUID puro sem hífens), dependendo de como a conexão foi criada. Copiar sempre do relatório.
 - A task confere se a conexão de origem existe, se o ambiente de destino está provisionado, se a conexão de destino existe e se as duas são do mesmo tipo.
 - Resultado: *Found 2 valid connection mappings* e *Matched 2 connections*.
 
-![Match Connections From File concluído](img/pp-10-match-sucesso.png)
+![Match Connections From File concluído](../img/pp-10-match-sucesso.png)
 
 **Conexões em escala (cliente real):**
 
@@ -681,7 +681,7 @@ Environments > marcar o ambiente > **Migrate**. Assistente de 6 etapas. Escreve 
 | Permissions | **Set Target Content Access Permissions** | ✅ | Leva compartilhamentos e co-owners de apps e fluxos. As security roles do Dataverse já vieram no Provision |
 | Permissions | Add from source / Update from source | **Add from source** | Aditivo |
 
-![Migrate: Migrate environments regardless of validation status](img/pp-11-migrate-opcoes.png)
+![Migrate: Migrate environments regardless of validation status](../img/pp-11-migrate-opcoes.png)
 
 > 🏢 **Padrão de empresa:** *regardless of validation status* é decisão consciente: cada item inválido precisa ter motivo conhecido e registrado. Se o cliente quer redesenhar acessos no destino (ex.: grupos do Entra no lugar de compartilhamento pessoa a pessoa), desmarcar *Set Target Content Access Permissions* e aplicar o modelo novo depois, com isso combinado antes.
 
@@ -701,7 +701,7 @@ Environments > marcar o ambiente > **Migrate**. Assistente de 6 etapas. Escreve 
 | *Migrated solution 'Credd0a'* | Solução padrão vazia, sem efeito |
 | ⚠️ *Catalog application for managed solution 'msdyn_AIBuilderSampleData' was not found in target environment* | Esperado: solução Microsoft, fora do escopo |
 
-![Eventos do Migrate: soluções, 3 registros e permissões](img/pp-12-migrate-eventos.png)
+![Eventos do Migrate: soluções, 3 registros e permissões](../img/pp-12-migrate-eventos.png)
 
 ### Passo 12: Pós-migração ✅
 
@@ -732,7 +732,7 @@ Conferência no destino com o **Teste Nexus 1** (dono mapeado), em make.powerapp
 | Co-owners | svc-odm-pp, Teste Nexus 1, **Teste Nexus 2** | ✅ Permissão de co-owner migrou |
 | **Primary owner** | **SVC ODM Power Platform** (quem importou a solução) | Co-owner card > **Set primary owner** > Teste Nexus 1. Conferido no Details depois de F5: *Primary owner: Teste Nexus 1*, Modified 15:50 |
 
-![Fluxo no destino com a conta da migração como dono primário](img/pp-13-fluxo-dono-conta-migracao.png)
+![Fluxo no destino com a conta da migração como dono primário](../img/pp-13-fluxo-dono-conta-migracao.png)
 
 > 💡 Trocar o dono primário **não troca as conexões**: o fluxo continua agindo (mandando e-mail) pela conexão da `svc-odm-pp`. "De quem é o fluxo" e "em nome de quem ele age" são decisões separadas. O plano de licença usado é o do dono primário (*This flow runs on owner's plan*).
 
@@ -745,7 +745,7 @@ Troubleshooting #23: o run history mostrou **3 execuções às 15:25**, o mesmo 
 - Novo registro *Teste pós-migração* (Valor 150, Aberta) às 15:56.
 - Run history: **4ª execução às 15:56, Succeeded (529 ms)**. App, tabela, fluxo, conexões e dono funcionando no destino.
 
-![Run history no destino: 3 disparos da migração de dados e o teste ponta a ponta](img/pp-14-teste-ponta-a-ponta.png)
+![Run history no destino: 3 disparos da migração de dados e o teste ponta a ponta](../img/pp-14-teste-ponta-a-ponta.png)
 
 > 💡 **Created On** dos registros migrados mostra a data da **migração**, não a data original da origem. Campos de auditoria (Created On / Created By) são regravados na importação. Se o cliente depende dessas datas em relatórios, isso precisa estar combinado (ex.: coluna própria com a data original).
 
@@ -794,14 +794,14 @@ A **Basic User** não cobre nenhuma das duas: não está associada ao App Despes
 | Append / Append To | User | Relacionar registros (ex.: notas) |
 | Assign / Share | None | Não transfere nem compartilha registros |
 
-![Role Despesas - Usuário com os privilégios na tabela Despesa](img/pp-15-role-despesas-usuario.png)
+![Role Despesas - Usuário com os privilégios na tabela Despesa](../img/pp-15-role-despesas-usuario.png)
 
 Níveis do menor para o maior alcance: **User** (meus) → **Business Unit** (do meu departamento) → **Parent: Child BU** → **Organization** (todos). Escolher o menor que resolve (menor privilégio). Um gestor/aprovador receberia outra role, com Write em Business Unit.
 
 4. Users > Teste Nexus 2 > **Manage security roles** > marcar `Despesas - Usuário`, **mantendo a Basic User** (as roles se somam).
 5. make.powerapps.com > LAB-Financeiro > Apps > App Despesas > **Share** > Teste Nexus 2 + role `Despesas - Usuário` no campo de security role, **mantendo** System Administrator e System Customizer (esse campo define quais roles ficam associadas ao app). No cliente, compartilhar com **grupo do Entra**, não pessoa por pessoa.
 
-![Share do App Despesas com a role Despesas - Usuário](img/pp-16-share-app-role.png)
+![Share do App Despesas com a role Despesas - Usuário](../img/pp-16-share-app-role.png)
 
 *Resultado do teste como Teste Nexus 2 (02/12):*
 - Roles efetivas na sessão: `Despesas - Usuário` + `Basic User`.
@@ -810,7 +810,7 @@ Níveis do menor para o maior alcance: **User** (meus) → **Business Unit** (do
 - **Write em registro de outro ✅ bloqueado**: o *Teste pós-migração* (do Teste Nexus 1) abre com a faixa *"Read only: You don't have access to edit this record."*
 - Foi nessa conferência que apareceu o owner dos registros migrados (alerta acima).
 
-![Usuário comum abre registro de outra pessoa em somente leitura](img/pp-17-usuario-comum-somente-leitura.png)
+![Usuário comum abre registro de outra pessoa em somente leitura](../img/pp-17-usuario-comum-somente-leitura.png)
 
 > 💡 **Como testar o acesso de verdade:** pelo **link do app** (`https://<org>.crm.dynamics.com/main.aspx?appid=<id>`) ou pelo portal de apps, nunca pelo make.powerapps.com. O portal de maker não lista apps model-driven nem ambientes para quem não é maker, e isso parece falta de acesso quando não é (Troubleshooting #26). Pelo lado admin, o **app access checker** (Settings > Users) mostra se o usuário tem acesso ao app e qual role dá esse acesso.
 
@@ -846,7 +846,7 @@ Sem código, a mesma consulta funciona pela barra de endereço, com o resultado 
 https://<org-destino>.crm.dynamics.com/api/data/v9.2/lab_despesas?$select=lab_descricao,modifiedon&$expand=owninguser($select=fullname)
 ```
 
-![Conferência pelo Xrm: usuário logado, roles e o owner de cada registro depois do Assign](img/pp-18-conferencia-xrm.png)
+![Conferência pelo Xrm: usuário logado, roles e o owner de cada registro depois do Assign](../img/pp-18-conferencia-xrm.png)
 
 | Quando usar | Quando não usar |
 |---|---|
@@ -880,7 +880,7 @@ Depois do Migrate existem **duas cópias** de tudo, as duas ligadas. Sem cutover
 | 2 | Desativar o **Fluxo Solto** | Soluções > Lab T2T Remediacao > ⋮ > **Desativar** | Detalhes: *Status: Desativado* | ⋮ > Ativar |
 | 3 | Ligar o **Modo de administração** no ambiente | Admin center > Ambientes > LAB-Financeiro > Detalhes > **Editar** > *Modo de administração: Habilitada*, *Operações em segundo plano: Habilitada* > Salvar | Operação *Edit* de 13:50:40 a 13:52:45 (cerca de 2 min), status Êxito. Faixa no ambiente: *"está no modo de administração, portanto, somente os administradores podem entrar nele"* | Editar > desligar o modo |
 
-![Ambiente da origem em modo de administração](img/pp-19-origem-modo-administracao.png)
+![Ambiente da origem em modo de administração](../img/pp-19-origem-modo-administracao.png)
 
 **Decisões tomadas e por quê:**
 - **Os dois fluxos foram desligados, não só o principal.** Todo fluxo migrado é desligado na origem, mesmo um agendado "inofensivo" como o Fluxo Solto.
@@ -899,7 +899,7 @@ Pergunta: se o ambiente já está em modo de administração, ainda é preciso d
 | Desativar de novo | 14:06 | Status **Desativado**, a execução de teste fica no histórico |
 | Conferência final | 14:07 | Ambiente continua em modo de administração |
 
-![Fluxo executado com êxito com o ambiente em modo de administração](img/pp-20-modo-admin-fluxo-rodou.png)
+![Fluxo executado com êxito com o ambiente em modo de administração](../img/pp-20-modo-admin-fluxo-rodou.png)
 
 **Conclusão:** com o ambiente "trancado", o fluxo **rodou normalmente**. O modo de administração bloqueia **pessoas** que tentam abrir o ambiente, não as automações. O fluxo é executado pelo serviço do Power Automate, com a conexão e a licença do dono, e gatilhos como agenda (*Recurrence*), e-mail, SharePoint ou Forms nem passam pelo ambiente.
 
@@ -1035,4 +1035,4 @@ Por isso o cutover usa as **duas** medidas: desativar os fluxos (a única que pa
 
 ---
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · **Power Platform** · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · **Power Platform** · OneDrive *(em breve)* · SharePoint *(em breve)*

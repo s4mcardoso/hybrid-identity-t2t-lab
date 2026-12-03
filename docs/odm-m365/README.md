@@ -1,6 +1,6 @@
 # Guia ODM M365: visão geral
 
-**ODM M365:** **Visão geral** · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
 
 **Objetivo:** reunir o que vale para todos os módulos do Quest On Demand Migration para Microsoft 365 (*Accounts and User data*): a ordem do trabalho, o que preparar nos tenants, como acompanhar as tarefas e como validar. Cada módulo tem o seu guia, tela por tela.
 
@@ -14,13 +14,13 @@ Na ordem em que costumam entrar no projeto:
 
 | # | Módulo | O que cobre | Status no lab | Guia |
 |---|---|---|---|---|
-| 1 | **Contas** | Discovery, Match e Map from File: ligar cada conta da origem à conta certa do destino | ✅ Concluído | [Contas](guia-odm-m365-contas.md) |
-| 2 | **Rótulos** | Rótulos de confidencialidade com criptografia, descobertos e casados antes do conteúdo | 🟧 Descoberta feita, Match pendente | [Rótulos](guia-odm-m365-rotulos.md) |
-| 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | 🟧 Pré-carga feita, delta em andamento | [E-mail](guia-odm-m365-email.md) |
+| 1 | **Contas** | Discovery, Match e Map from File: ligar cada conta da origem à conta certa do destino | ✅ Concluído | [Contas](contas.md) |
+| 2 | **Rótulos** | Rótulos de confidencialidade com criptografia, descobertos e casados antes do conteúdo | 🟧 Descoberta feita, Match pendente | [Rótulos](rotulos.md) |
+| 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | 🟧 Pré-carga feita, delta em andamento | [E-mail](email.md) |
 | 4 | **OneDrive** | Arquivos pessoais dos usuários | ⬜ Planejado | Em breve |
-| 5 | **Teams e grupos** | Teams, grupos do M365 e grupos de segurança: Provision e Migrate | 🟧 Em andamento | [Teams e grupos](guia-odm-m365-teams-grupos.md) |
+| 5 | **Teams e grupos** | Teams, grupos do M365 e grupos de segurança: Provision e Migrate | 🟧 Em andamento | [Teams e grupos](teams-grupos.md) |
 | 6 | **SharePoint** | Sites que não são de Team | ⬜ Planejado | Em breve |
-| 7 | **Power Platform** | Ambientes, apps, fluxos e Dataverse, do Validate ao cutover | ✅ Concluído | [Power Platform](guia-odm-m365-power-platform.md) |
+| 7 | **Power Platform** | Ambientes, apps, fluxos e Dataverse, do Validate ao cutover | ✅ Concluído | [Power Platform](power-platform.md) |
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ DISCOVERY  ->  MATCH  ->  MIGRATE
  (achar)      (casar)    (copiar)
 ```
 
-Antes de migrar qualquer **conteúdo** (e-mail, OneDrive, Teams), entra mais uma decisão: os **rótulos de confidencialidade** da origem. Se existir conteúdo com rótulo que criptografa, o fluxo de rótulos vem primeiro ([guia de rótulos](guia-odm-m365-rotulos.md)).
+Antes de migrar qualquer **conteúdo** (e-mail, OneDrive, Teams), entra mais uma decisão: os **rótulos de confidencialidade** da origem. Se existir conteúdo com rótulo que criptografa, o fluxo de rótulos vem primeiro ([guia de rótulos](rotulos.md)).
 
 O botão **MIGRATE** fica cinza até existirem contas descobertas e casadas.
 
@@ -83,7 +83,7 @@ Para lembrar: caixa nasce com a licença; OneDrive nasce no primeiro acesso.
 
 ## 3. A aba Tasks como diário do projeto
 
-![Tarefas do piloto](img/55-odm-tasks.png)
+![Tarefas do piloto](../img/55-odm-tasks.png)
 
 Lendo de baixo para cima:
 
@@ -113,7 +113,7 @@ Quando um dado está faltando ou desatualizado, é o segundo que resolve.
 
 Antes da primeira migração rodei o modo de validação do [kit](../../scripts/kit-validacao-odm.ps1) (opção 4). Ele só lê os dois tenants e compara seis camadas: conta, caixa, pastas, itens do kit, uma amostra de e-mails reais e o OneDrive.
 
-![Validação antes da migração](img/57-validacao-antes.png)
+![Validação antes da migração](../img/57-validacao-antes.png)
 
 - **24 conferências OK**: os 6 pré-requisitos de cada conta (conta no destino, Exchange e SharePoint na licença, usage location, caixa e OneDrive já criados) e duas propriedades da caixa.
 - **60 pendentes**: tudo o que ainda tem que chegar. São 20 por conta: o X500, 4 pastas, 7 itens do kit, 6 e-mails da amostra e 2 arquivos do OneDrive.
@@ -124,4 +124,4 @@ Esse relatório fica como evidência do "antes". Depois da migração roda de no
 
 ---
 
-**ODM M365:** **Visão geral** · [Contas](guia-odm-m365-contas.md) · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*

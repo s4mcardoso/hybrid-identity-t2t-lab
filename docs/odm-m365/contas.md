@@ -1,16 +1,16 @@
 # Guia ODM M365: Contas (Discovery, Match e Map)
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · **Contas** · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · **Contas** · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
 
 **Objetivo:** descobrir as contas da origem e ligar cada uma à conta certa do destino, para que todo o conteúdo migrado vá para o lugar certo e nenhuma conta seja duplicada.
 
-**Pré-requisitos:** tenants preparados conforme a [visão geral](guia-odm-m365.md#2-antes-do-discovery-os-tenants) (licença, usage location e OneDrive provisionado) e a lista de contas da onda.
+**Pré-requisitos:** tenants preparados conforme a [visão geral](README.md#2-antes-do-discovery-os-tenants) (licença, usage location e OneDrive provisionado) e a lista de contas da onda.
 
 ---
 
 ## 1. Discovery
 
-![Opções do Discovery](img/51-odm-discovery-opcoes.png)
+![Opções do Discovery](../img/51-odm-discovery-opcoes.png)
 
 | Opção | O que faz | Quando usar |
 |---|---|---|
@@ -23,7 +23,7 @@ Para lembrar: Discover All é para lab; From File e From Security Groups são pa
 
 ### O CSV do Discovery
 
-![Formato do CSV do Discovery](img/52-odm-discovery-csv.png)
+![Formato do CSV do Discovery](../img/52-odm-discovery-csv.png)
 
 | Formato | Identificador | Quando usar |
 |---|---|---|
@@ -71,7 +71,7 @@ Na prática: Match para a maioria das contas e Map para as exceções.
 
 ### Match Selected
 
-![Atributos do Match](img/53-odm-match-atributos.png)
+![Atributos do Match](../img/53-odm-match-atributos.png)
 
 | Opção | O que faz |
 |---|---|
@@ -94,7 +94,7 @@ Para lembrar: bom atributo de Match é único e igual nos dois lados. Do mais se
 
 ### Map from File
 
-![Formato do CSV de mapeamento](img/54-odm-map-csv.png)
+![Formato do CSV de mapeamento](../img/54-odm-map-csv.png)
 
 | Opção | Quando usar |
 |---|---|
@@ -116,7 +116,7 @@ Logo depois do Map, o Teste Nexus 3 apareceu com o **Target Type** vazio, enquan
 
 ### Resultado do piloto
 
-![Contas casadas](img/56-odm-contas-casadas.png)
+![Contas casadas](../img/56-odm-contas-casadas.png)
 
 | Conta | Método | Par no Tenant B |
 |---|---|---|
@@ -128,4 +128,4 @@ Depois de um Match, a conferência é conta por conta, olhando **Target Name** e
 
 ---
 
-**ODM M365:** [Visão geral](guia-odm-m365.md) · **Contas** · [Rótulos](guia-odm-m365-rotulos.md) · [E-mail](guia-odm-m365-email.md) · [Teams e grupos](guia-odm-m365-teams-grupos.md) · [Power Platform](guia-odm-m365-power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · **Contas** · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*

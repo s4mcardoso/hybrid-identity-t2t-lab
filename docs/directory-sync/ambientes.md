@@ -1,14 +1,14 @@
 # Guia de consulta: configurações do ambiente no Quest Directory Sync
 
-Anotações sobre as abas de configuração de um ambiente local (*Environments > selecionar o ambiente > Settings*). Complementa os guias do [template](guia-directory-sync-template.md) e do [workflow](guia-directory-sync-workflow.md).
+Anotações sobre as abas de configuração de um ambiente local (*Environments > selecionar o ambiente > Settings*). Complementa os guias do [template](template.md) e do [workflow](workflow.md).
 
-[Voltar ao README](../../README.md)
+**Directory Sync:** [Visão geral](README.md) · **Ambientes** · [Template](template.md) · [Workflow](workflow.md)
 
 ---
 
 ## General
 
-![General](img/39-ambiente-general.png)
+![General](../img/39-ambiente-general.png)
 
 | Opção | O que é |
 |---|---|
@@ -38,7 +38,7 @@ Quais agentes atendem o ambiente. No lab, um só (`SRV-ODM-ACME` na Acme). Em pr
 
 ## Domain Controllers
 
-![Domain Controllers](img/40-ambiente-dcs.png)
+![Domain Controllers](../img/40-ambiente-dcs.png)
 
 No lab, o Last Pushed USN da Acme estava em 0: o Directory Sync nunca tinha gravado nada nela, o que faz sentido para um ambiente que é só origem.
 
@@ -54,7 +54,7 @@ No lab, o Last Pushed USN da Acme estava em 0: o Directory Sync nunca tinha grav
 
 ## Organizational Units
 
-![OUs do ambiente Acme-AD](img/38-ambiente-ous.png)
+![OUs do ambiente Acme-AD](../img/38-ambiente-ous.png)
 
 O escopo do ambiente: quais partes do AD ele enxerga. Sem nenhuma OU aqui, o workflow não mostra nada na hora de escolher OU de origem ou de destino, mesmo com o agente online. Foi o que aconteceu no lab, e a Quest tem um artigo de suporte exatamente sobre isso.
 
@@ -95,7 +95,7 @@ Para lembrar: na Acme eu escolho quem vai; na Nexus eu mostro onde as pessoas j�
 
 ## Filters
 
-![Filters](img/41-ambiente-filters.png)
+![Filters](../img/41-ambiente-filters.png)
 
 A aba tem modo BASIC (as caixas de seleção) e ADVANCED. No lab ficou com os quatro tipos incluídos e só os well-known objects excluídos. Os devices incluídos aqui não fazem diferença, porque o template está com SKIP para devices.
 
@@ -113,7 +113,7 @@ Para lembrar: OU é o bairro, filtro é o porteiro do prédio.
 
 ## Passwords
 
-![Passwords](img/42-ambiente-passwords.png)
+![Passwords](../img/42-ambiente-passwords.png)
 
 Três métodos de sincronização de senha:
 
@@ -134,7 +134,7 @@ Para lembrar: RC4 é criptografia antiga que a Microsoft está aposentando. Sem 
 
 ## Discover
 
-![Discover](img/43-ambiente-discover.png)
+![Discover](../img/43-ambiente-discover.png)
 
 No lab o padrão era a cada 24 horas, o que explica o Next Discovery sempre 24 horas depois da última leitura.
 
@@ -149,3 +149,7 @@ Rodo manualmente depois de criar uma OU, estender o schema ou adicionar um DC.
 ## Used Attributes
 
 Lista cada atributo e quais templates o usam. Serve para auditoria: saber o que a ferramenta lê e escreve no AD do cliente. No lab estava tudo "None" antes de o workflow ser salvo.
+
+---
+
+**Directory Sync:** [Visão geral](README.md) · **Ambientes** · [Template](template.md) · [Workflow](workflow.md)

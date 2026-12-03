@@ -1,0 +1,37 @@
+# Guia Directory Sync: visão geral
+
+**Directory Sync:** **Visão geral** · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md)
+
+**Objetivo:** reunir os guias do Quest On Demand Migration Directory Sync usados no laboratório e mostrar a ordem em que cada parte entra.
+
+**Pré-requisitos:** um agente do Directory Sync em cada floresta, conectado ao Quest On Demand (instalação na [Fase 8 do README](../../README.md#fase-8-agentes-do-quest-directory-sync)), e os pré-requisitos de SID History quando ele for usado ([Fase 9](../../README.md#fase-9-pré-requisitos-do-sid-history)).
+
+---
+
+## O que é
+
+O Directory Sync sincroniza objetos (usuários, grupos e contatos) entre ambientes: AD local para AD local, AD local para nuvem ou nuvem para nuvem. Também grava SID History e sincroniza senhas. Quando um dos lados é AD local, ele precisa de um agente instalado num servidor membro daquele domínio.
+
+No lab, quem cria as contas da Nexus no Tenant B é o Entra Connect. O Directory Sync entra para o que o Entra Connect não faz: levar um usuário da floresta `acme.lab` para a `nexus.lab` com o SID antigo e, depois, sincronizar senhas.
+
+## A ordem de montagem
+
+```mermaid
+flowchart LR
+    A["Ambientes<br/>um por floresta,<br/>com escopo e filtros"] --> B["Template<br/>o que sincronizar<br/>e como casar"] --> C["Workflow<br/>etapas, Test Mode<br/>e execução"]
+    classDef ok fill:#EAF3DE,stroke:#3B6D11,color:#27500A
+    class A,B,C ok
+```
+
+| # | Guia | O que cobre | Status no lab |
+|---|---|---|---|
+| 1 | [Ambientes](ambientes.md) | As abas de configuração de cada ambiente: escopo de OUs, filtros, senhas e descoberta | ✅ |
+| 2 | [Template](template.md) | As opções do template `Local to Local SID History Sync` | ✅ |
+| 3 | [Workflow](workflow.md) | As etapas do workflow, as execuções em Test Mode e a migração com SID History | ✅ |
+| 4 | Sincronização de senha | Filtro de senha nos DCs e a função de senha no portal | ⬜ Planejado |
+
+O resultado da migração com SID History (o usuário da Nexus abrindo a pasta da Acme sem nenhuma mudança de permissão) está na [Fase 10 do README](../../README.md#fase-10-migração-do-testeacme1-com-sid-history).
+
+---
+
+**Directory Sync:** **Visão geral** · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md)

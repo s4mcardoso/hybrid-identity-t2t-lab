@@ -455,4 +455,4 @@ Disconnect-ExchangeOnline -Confirm:$false
 
 ---
 
-Ver também: [README principal](../../README.md) (Fases 2 a 6 e problemas 3 a 5) · [Guia do ODM M365](guia-odm-m365.md)
+Ver também: [README principal](../../README.md) (Fases 2 a 6 e problemas 3 a 5) · [Guia do ODM M365](../odm-m365/README.md)

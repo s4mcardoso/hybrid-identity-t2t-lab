@@ -2,7 +2,7 @@
 
 Anotações que fiz enquanto montava o template `Local to Local SID History Sync` no laboratório. A ideia é ter um lugar para consultar o que cada opção faz e em que situação usar.
 
-[Voltar ao README](../../README.md)
+**Directory Sync:** [Visão geral](README.md) · [Ambientes](ambientes.md) · **Template** · [Workflow](workflow.md)
 
 ---
 
@@ -29,7 +29,7 @@ Ninguém migra centenas de usuários num dia só. A migração vai em lotes, e d
 
 ## Users
 
-![Tela de Users do template](img/26-template-users.png)
+![Tela de Users do template](../img/26-template-users.png)
 
 ### Create new users as: como a conta nasce no destino
 
@@ -102,7 +102,7 @@ No lab essa opção não tem efeito, porque não existe Exchange local lendo o c
 
 ## Groups
 
-![Tela de Groups do template](img/27-template-groups.png)
+![Tela de Groups do template](../img/27-template-groups.png)
 
 ### Base: tipo e escopo de grupo
 
@@ -165,7 +165,7 @@ No lab essa tela ainda não teve efeito, porque a OU de origem só tem o `teste.
 
 ## Contacts
 
-![Tela de Contacts do template](img/28-template-contacts.png)
+![Tela de Contacts do template](../img/28-template-contacts.png)
 
 ### O que é um contato
 
@@ -212,7 +212,7 @@ AS-IS, ENABLE e ENABLE. A OU de origem não tem contatos, então não teve efeit
 
 ## Devices
 
-![Tela de Devices do template](img/29-template-devices.png)
+![Tela de Devices do template](../img/29-template-devices.png)
 
 ### O que é um device
 
@@ -249,7 +249,7 @@ Os computadores ficam para a fase de migração de dispositivos.
 
 ## Senha padrão (Password Settings)
 
-![Tela de senha padrão do template](img/30-template-senha.png)
+![Tela de senha padrão do template](../img/30-template-senha.png)
 
 ### Por que existe
 
@@ -283,7 +283,7 @@ Como as contas nascem AS-IS (ativas) e a sincronização de senha ainda não est
 
 ## General sync options
 
-![Tela de opções gerais do template](img/31-template-geral.png)
+![Tela de opções gerais do template](../img/31-template-geral.png)
 
 ### Synchronize SID History
 
@@ -325,7 +325,7 @@ Para lembrar: desmarcado é a placa de "não perturbe" na porta de quem já tem 
 
 ## Mappings
 
-![Tela de Mappings do template](img/32-template-mappings.png)
+![Tela de Mappings do template](../img/32-template-mappings.png)
 
 ### O que é
 
@@ -367,7 +367,7 @@ Mantive os mapeamentos padrão, como recomenda o guia de SID History da Quest.
 
 ## Resumo do template
 
-![Resumo do template](img/33-template-resumo.png)
+![Resumo do template](../img/33-template-resumo.png)
 
 | Seção | Configuração no laboratório |
 |---|---|
@@ -381,3 +381,7 @@ Mantive os mapeamentos padrão, como recomenda o guia de SID History da Quest.
 | Mappings | 156 mapeamentos padrão |
 
 O template só é salvo no Finish. Depois de salvo, cada seção tem um botão Edit para ajustar sem refazer tudo.
+
+---
+
+**Directory Sync:** [Visão geral](README.md) · [Ambientes](ambientes.md) · **Template** · [Workflow](workflow.md)
