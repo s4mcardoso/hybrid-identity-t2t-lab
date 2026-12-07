@@ -1633,7 +1633,7 @@ O mapa geral está em [Objetivo e roteiro](#objetivo-e-roteiro). Aqui fica o det
 | Directory Sync: agentes nas duas florestas | Concluída |
 | ODM M365: preparação dos tenants, Discovery e Match | Concluída |
 | ODM M365: e-mail (pré-carga, delta, passada final e Switch) | Concluída |
-| ODM M365: OneDrive | Planejada |
+| ODM M365: OneDrive (pré-carga e 2 deltas) | Concluída |
 | ODM M365: Power Platform (LAB-Financeiro) | Concluída (migração, pós-migração e cutover) |
 | SID History: pré-requisitos | Concluída |
 | Migração AD para AD com SID History | Concluída |

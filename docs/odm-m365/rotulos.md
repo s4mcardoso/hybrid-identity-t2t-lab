@@ -1,6 +1,6 @@
 # Guia ODM M365: Rótulos de confidencialidade
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · **Rótulos** · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · **Rótulos** · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
 
 **Objetivo:** garantir que o conteúdo protegido por rótulos com criptografia continue abrindo no destino depois que a origem for desligada.
 
@@ -78,4 +78,4 @@ No lab, a descoberta achou 3 rótulos ativos na origem: *Confidential - Finance*
 
 ---
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · **Rótulos** · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · **Rótulos** · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*

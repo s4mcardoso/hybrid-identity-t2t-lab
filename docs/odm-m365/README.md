@@ -1,6 +1,6 @@
 # Guia ODM M365: visão geral
 
-**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
 
 **Objetivo:** reunir o que vale para todos os módulos do Quest On Demand Migration para Microsoft 365 (*Accounts and User data*): a ordem do trabalho, o que preparar nos tenants, como acompanhar as tarefas e como validar. Cada módulo tem o seu guia, tela por tela.
 
@@ -17,7 +17,7 @@ Na ordem em que costumam entrar no projeto:
 | 1 | **Contas** | Discovery, Match e Map from File: ligar cada conta da origem à conta certa do destino | ✅ Concluído | [Contas](contas.md) |
 | 2 | **Rótulos** | Rótulos de confidencialidade com criptografia, descobertos e casados antes do conteúdo | 🟧 Descoberta feita, Match pendente | [Rótulos](rotulos.md) |
 | 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | ✅ Concluído até o Switch; a troca da caixa antiga por contato fica para a limpeza | [E-mail](email.md) |
-| 4 | **OneDrive** | Arquivos pessoais dos usuários | ⬜ Planejado | Em breve |
+| 4 | **OneDrive** | Arquivos pessoais dos usuários | ✅ Pré-carga e 2 deltas validados pelo hash | [OneDrive](onedrive.md) |
 | 5 | **Teams e grupos** | Teams, grupos do M365 e grupos de segurança: Provision e Migrate | 🟧 Em andamento | [Teams e grupos](teams-grupos.md) |
 | 6 | **SharePoint** | Sites que não são de Team | ⬜ Planejado | Em breve |
 | 7 | **Power Platform** | Ambientes, apps, fluxos e Dataverse, do Validate ao cutover | ✅ Concluído | [Power Platform](power-platform.md) |
@@ -28,9 +28,9 @@ flowchart LR
     classDef ok fill:#EAF3DE,stroke:#3B6D11,color:#27500A
     classDef doing fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef todo fill:#F1EFE8,stroke:#5F5E5A,color:#444441
-    class C,E,P ok
+    class C,E,O,P ok
     class R,T doing
-    class O,S todo
+    class S todo
 ```
 
 **Legenda:** verde, concluído · laranja, em andamento · cinza, planejado
@@ -124,4 +124,4 @@ Esse relatório fica como evidência do "antes". Depois da migração roda de no
 
 ---
 
-**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
+**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
