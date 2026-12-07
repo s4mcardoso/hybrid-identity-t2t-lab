@@ -16,7 +16,7 @@ Na ordem em que costumam entrar no projeto:
 |---|---|---|---|---|
 | 1 | **Contas** | Discovery, Match e Map from File: ligar cada conta da origem à conta certa do destino | ✅ Concluído | [Contas](contas.md) |
 | 2 | **Rótulos** | Rótulos de confidencialidade com criptografia, descobertos e casados antes do conteúdo | 🟧 Descoberta feita, Match pendente | [Rótulos](rotulos.md) |
-| 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | 🟧 Pré-carga e delta feitos; falta o corte | [E-mail](email.md) |
+| 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | ✅ Concluído até o Switch; a troca da caixa antiga por contato fica para a limpeza | [E-mail](email.md) |
 | 4 | **OneDrive** | Arquivos pessoais dos usuários | ⬜ Planejado | Em breve |
 | 5 | **Teams e grupos** | Teams, grupos do M365 e grupos de segurança: Provision e Migrate | 🟧 Em andamento | [Teams e grupos](teams-grupos.md) |
 | 6 | **SharePoint** | Sites que não são de Team | ⬜ Planejado | Em breve |
@@ -28,8 +28,8 @@ flowchart LR
     classDef ok fill:#EAF3DE,stroke:#3B6D11,color:#27500A
     classDef doing fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef todo fill:#F1EFE8,stroke:#5F5E5A,color:#444441
-    class C,P ok
-    class R,E,T doing
+    class C,E,P ok
+    class R,T doing
     class O,S todo
 ```
 

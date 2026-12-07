@@ -56,8 +56,8 @@ flowchart TD
     classDef todo fill:#F1EFE8,stroke:#5F5E5A,color:#444441
     classDef idea fill:#FFFFFF,stroke:#888780,stroke-dasharray:4 3,color:#444441
     class A,B,M1,M6 ok
-    class C,M2,M3,M5 doing
-    class M4,E,F,G,H todo
+    class C,M2,M3,M5,F doing
+    class M4,E,G,H todo
     class I,J idea
     style S1 fill:#FAFAF8,stroke:#D3D1C7
     style S2 fill:#FAFAF8,stroke:#D3D1C7
@@ -78,7 +78,7 @@ flowchart TD
 | ODM M365: conteúdo | Rótulos, e-mail, OneDrive, Teams, grupos e SharePoint | 🟧 Em andamento | [Visão geral do ODM M365](docs/odm-m365/README.md), com um guia por módulo |
 | ODM M365: Power Platform | Do consentimento ao cutover, com a investigação do erro BAP | ✅ Concluído | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) e [guia](docs/odm-m365/power-platform.md) |
 | ODM Active Directory | Estação Windows, agente de dispositivo e ReACL | ⬜ Planejado | [Guia (planejado)](docs/odm-ad/) |
-| Corte e pós-corte | Delta final, Switch, estações, donos e encerramento das contas de serviço | ⬜ Planejado | |
+| Corte e pós-corte | Delta final, Switch, estações, donos e encerramento das contas de serviço | 🟧 Passada final e Switch do e-mail feitos | [Guia de e-mail](docs/odm-m365/email.md#3-a-passada-final) |
 | Cenário 2: Fusão | Nexus e Acme num tenant só, com as diferenças em relação ao carve-out | ⬜ Planejado | |
 | Ideias para depois | Entra ID (Conditional Access, PIM, cross-tenant), Sentinel monitorando a migração e transferência de assinatura do Azure | 💡 Em avaliação | |
 
@@ -1632,7 +1632,8 @@ O mapa geral está em [Objetivo e roteiro](#objetivo-e-roteiro). Aqui fica o det
 | Preparação das VMs do ODM (reparo de disco, hardware, conectividade) | Concluída |
 | Directory Sync: agentes nas duas florestas | Concluída |
 | ODM M365: preparação dos tenants, Discovery e Match | Concluída |
-| ODM M365: migração de e-mail e OneDrive | Em andamento |
+| ODM M365: e-mail (pré-carga, delta, passada final e Switch) | Concluída |
+| ODM M365: OneDrive | Planejada |
 | ODM M365: Power Platform (LAB-Financeiro) | Concluída (migração, pós-migração e cutover) |
 | SID History: pré-requisitos | Concluída |
 | Migração AD para AD com SID History | Concluída |

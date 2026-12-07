@@ -2,7 +2,7 @@
 
 **ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · **E-mail** · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · OneDrive *(em breve)* · SharePoint *(em breve)*
 
-**Objetivo:** migrar caixas de correio (e-mail, calendário, contatos, tarefas, regras e permissões) com pré-carga, deltas e encaminhamento, entendendo cada tela do assistente Migrate Mail.
+**Objetivo:** migrar caixas de correio (e-mail, calendário, contatos, tarefas, regras e permissões) com pré-carga, deltas, passada final e Switch, entendendo cada tela do assistente Migrate Mail e provando o resultado com o kit de validação.
 
 **Pré-requisitos:** contas casadas ([Contas](contas.md)), licença com Exchange Online nos dois lados, rótulos resolvidos se houver criptografia ([Rótulos](rotulos.md)) e a [foto do destino](README.md#4-validação-a-foto-do-destino-antes-de-migrar) tirada com o kit de validação. Em contas sincronizadas do AD local, o X500 precisa vir pelo Entra Connect ([guia do Entra Connect](../entra-connect/regras-e-x500.md#6-o-caso-do-x500)).
 
@@ -413,6 +413,156 @@ A estatística de pasta conta também itens ocultos que o Outlook cria. Todos os
 3. **Aviso repetido em toda caixa costuma ser de configuração, não de conteúdo.** Leia um, entenda e decida se ele deve continuar aparecendo.
 4. **Entrar na caixa do usuário muda a caixa.** O primeiro acesso cria itens. Num piloto, valide antes de entrar como o usuário, ou use uma conta só para testes de uso.
 5. **Contagem de pasta não é contagem de mensagens.** Para comparar o que o usuário vê, conte mensagens e eventos, e não a estatística da pasta.
+
+---
+
+## 3. A passada final
+
+**Objetivo:** fazer a última cópia antes do corte, levando também o que só faz sentido no dia da troca.
+
+**Pré-requisitos:** o delta validado ([seção 2](#2-o-delta-no-laboratório)) e o corte combinado com o "cliente" (no lab, eu mesmo).
+
+### 3.1 A tarefa
+
+![Opções da passada final](../img/80-mail-final-opcoes.png)
+
+| Escolha | Valor | Por quê |
+|---|---|---|
+| Nome | `Piloto \| Onda 1 \| E-mail passada final` | Nome que diz a onda e a etapa, para achar no histórico de tarefas |
+| Migration Options | As mesmas do delta, mais **Migrate Safe Sender and Blocked List** | A lista de remetentes confiáveis e bloqueados é a última coisa que o usuário mexeu na origem. Levar no fim garante a versão do dia |
+| Migration Settings | As mesmas do delta | Sem Auto Reply e Litigation Hold, porque nenhuma caixa do piloto usava |
+| Mail Flow | Mantido **From target to source** | A inversão é trabalho do Switch, não da passada final |
+
+O aviso da tela diz que o Safe Sender "deixa a migração bem mais lenta". Por isso a escolha comum é ligar essa opção só uma vez, na passada final. Isso é decisão de projeto, não regra da Quest ([seção sobre o Safe Sender](#safe-sender-só-na-passada-final-ou-também-antes)).
+
+### 3.2 O resultado
+
+![Resultado da passada final](../img/81-mail-final-resultado.png)
+
+| Item | Delta 1 | Passada final |
+|---|---|---|
+| Duração | 15 minutos | **9 minutos** |
+| Caixas | 3 *Migrated* | 3 *Migrated* |
+| Eventos | 247 informativos, 3 resumos, 3 avisos | 246 informativos, 3 resumos, 3 avisos |
+| Avisos | X500 em conta sincronizada | Os mesmos 3, já explicados na [seção 2.3](#23-o-resultado) |
+
+Mesmo com o Safe Sender ligado, a passada final foi mais rápida que o delta, porque havia ainda menos para copiar. Com caixas pequenas, o custo do Safe Sender não aparece. Num projeto real, a forma de saber é medir numa caixa de piloto com uso de verdade, antes de decidir para a onda inteira.
+
+---
+
+## 4. O Switch: trocar o endereço de entrega
+
+**Objetivo:** fazer o e-mail que ainda chega na caixa da origem seguir para a caixa do destino, que passa a ser a caixa de verdade do usuário.
+
+**Pré-requisitos:** passada final concluída e o usuário avisado de que vai trabalhar no destino a partir de agora.
+
+### 4.1 Por que o Switch existe
+
+O corte não desliga a origem. Durante dias, semanas ou meses, os remetentes continuam mandando e-mail para o endereço antigo: contatos externos com o endereço salvo, sistemas que mandam alerta, listas de distribuição, respostas a conversas antigas. Enquanto a caixa da origem existir, esse e-mail cai lá.
+
+Pense nos Correios. Quem muda de casa não espera todo mundo atualizar o endereço: pede para os Correios redirecionarem a correspondência da casa antiga para a nova. O Switch é esse pedido. A casa antiga continua existindo, mas nada fica parado nela.
+
+| | Antes do Switch | Depois do Switch |
+|---|---|---|
+| Caixa que o usuário usa | Origem | **Destino** |
+| Encaminhamento | Destino → origem | **Origem → destino** |
+| E-mail enviado para o endereço antigo | Fica na origem | Segue para o destino |
+| Estado da caixa no ODM | *Migrated* | **Switched** |
+
+Por que não apagar a origem de uma vez:
+
+- **Rollback.** Se algo der errado no corte, voltar é inverter o encaminhamento. Com a caixa apagada, não há volta.
+- **E-mail atrasado.** Mensagens em fila, sistemas que reenviam e servidores de terceiros com cache de rota continuam entregando na origem por um tempo.
+- **Domínio.** Se o domínio próprio ainda está verificado na origem, o MX ainda aponta para lá. O Switch cobre esse intervalo até o domínio mudar de tenant.
+
+O fim dessa história é a limpeza: no pós-corte, a caixa da origem é trocada por um contato de e-mail (*mail contact*) que aponta para o destino. O encaminhamento continua funcionando sem ocupar licença.
+
+### 4.2 O assistente tela por tela
+
+| Tela | Print |
+|---|---|
+| Start | ![Start](../img/82-switch-start.png) |
+| Mail Flow | ![Mail Flow](../img/83-switch-mail-flow.png) |
+| Notification | ![Notification](../img/84-switch-notification.png) |
+
+| Tela | Opção | Escolha no lab | Explicação |
+|---|---|---|---|
+| Start | Task Name | `Piloto \| Onda 1 \| Switch` | Sem template: o Switch é feito poucas vezes e cada uma merece revisão |
+| Mail Flow | Mail forwarding direction | **From source to target** | É a inversão. A origem passa a encaminhar para o destino |
+| Mail Flow | Custom domain for forwarding | Em branco | Em branco, o ODM usa o SMTP principal da caixa no destino. No lab, é o `.onmicrosoft.com` do destino, que sempre roteia certo. Num projeto em que o domínio próprio muda de tenant no corte, informar aqui o `.onmicrosoft.com` do destino evita encaminhar para um domínio que ainda está na origem |
+| Mail Flow | Mark "Mailbox State" column as Switched | Marcado | Muda o estado da caixa no ODM para *Switched*. É o que mostra, na lista, quem já foi cortado. Numa onda grande, é o controle do corte |
+| Notification | Send notification to original mailboxes | Desmarcado | Manda um aviso para a caixa antiga depois do Switch |
+| Notification | Send notification to new mailboxes | Desmarcado | Manda um aviso para a caixa nova |
+| Schedule | Run now | Run now | |
+
+**Sobre as notificações.** Num projeto real eu marcaria as duas, com o texto combinado com o cliente: a caixa antiga recebe "sua caixa mudou, use o novo endereço", e a nova recebe as boas-vindas com o que fazer no primeiro acesso. No lab, ninguém leria.
+
+### 4.3 O resultado
+
+![Tarefa do Switch](../img/85-switch-tarefa.png)
+
+![Caixas como Switched](../img/86-switch-caixas-switched.png)
+
+| Item | Resultado |
+|---|---|
+| Tarefa | *Completed*, com a operação *Mail delivery switched to the target mailbox* |
+| Estado das caixas | 3 *Switched* |
+| Coluna Mail Flow | *To target* nas 3 |
+
+---
+
+## 5. O teste do X500 de ponta a ponta
+
+**Objetivo:** provar que responder a um e-mail antigo, migrado da origem, chega na caixa certa do destino. É o caso que dá o erro IMCEAEX quando o X500 falta ([guia do Entra Connect](../entra-connect/regras-e-x500.md#6-o-caso-do-x500)).
+
+**Pré-requisitos:** um e-mail enviado **na origem** antes da migração (no lab, *Teste X500 - responder depois do corte*, do Teste Nexus 1 para o Teste Nexus 2, em 03/12), migrado pelo delta, e o Switch feito.
+
+### 5.1 O teste
+
+1. Entrar no Outlook na web do **destino** como Teste Nexus 2 (janela anônima, para não misturar contas).
+2. Abrir o e-mail antigo e clicar em *Reply*. O remetente desse e-mail foi gravado na origem com o LegacyExchangeDN da origem, e não com um endereço SMTP.
+3. Passar o mouse no destinatário. O cartão mostra para quem o Exchange do destino resolveu o endereço.
+4. Enviar e conferir a chegada na caixa do Teste Nexus 1 no destino.
+
+![Cartão do destinatário no destino](../img/87-x500-cartao-destino.png)
+
+![Resposta recebida no destino](../img/88-x500-resposta-recebida.png)
+
+### 5.2 O que o teste mostrou
+
+| Conferência | Resultado |
+|---|---|
+| Cartão do destinatário | Teste Nexus 1 com o e-mail **do destino** |
+| Entrega | A resposta chegou na caixa do Teste Nexus 1 no destino, sem NDR |
+| Conversa | Agrupada com o e-mail original, que aparece como *You*: o original foi migrado e reconhecido como enviado pelo próprio usuário |
+
+**Ressalva honesta.** O cartão sozinho não diz *por que* o endereço resolveu. Pode ter sido o X500, ou o ODM pode ter reescrito o endereço do remetente ao copiar o item. A prova de que o X500 funciona por si veio do kit de validação, que pergunta ao Exchange do destino quem tem aquele endereço X500 e recebe a caixa certa ([seção 6](#6-a-validação-depois-do-switch)). As duas evidências juntas fecham o caso.
+
+---
+
+## 6. A validação depois do Switch
+
+**Objetivo:** conferir, por comando e não por clique, que o encaminhamento ficou do jeito certo e que o X500 resolve.
+
+Kit de validação, camada **Caixa** apenas (toolkit, opção 11, depois 4 *Validar*, contas `teste.nexus1,teste.nexus2,teste.nexus3`, camadas personalizadas).
+
+| Conferência | Nexus 1 | Nexus 2 | Nexus 3 |
+|---|---|---|---|
+| Encaminhamento da origem | Para a caixa do destino ✅ | Para a caixa do destino ✅ | Para a caixa do destino ✅ |
+| Encaminhamento do destino | Nenhum ✅ | Nenhum ✅ | Nenhum ✅ |
+| X500 da origem no destino | Presente ✅ | Presente ✅ | Presente ✅ |
+| Endereço antigo resolve no destino | Na caixa certa ✅ | Na caixa certa ✅ | Na caixa certa ✅ |
+| Permissões do calendário | Iguais ✅ | Iguais ✅ | Iguais ✅ |
+
+As contagens de itens confirmam a lição do delta. O Teste Nexus 2, aberto no destino para o teste do X500, passou de 28 itens na origem para 119 no destino: o primeiro acesso configurou idioma e fuso e criou itens de sistema, como já tinha acontecido com o Teste Nexus 1 na origem. O Teste Nexus 3, que ninguém abriu, ficou em 27 contra 28. Por isso a contagem fica como informação no kit, e não como OK ou falha.
+
+### 6.1 Lições do corte
+
+1. **O Switch não desliga nada.** Ele troca o caminho do e-mail. A origem continua existindo até a limpeza.
+2. **Encaminhamento confere-se nos dois lados.** A origem tem que apontar para o destino, e o destino não pode apontar de volta, ou o e-mail entra em laço.
+3. **Domínio personalizado é decisão do corte.** Em branco funciona quando o SMTP principal do destino roteia sozinho. Se o domínio próprio muda de tenant, use o `.onmicrosoft.com`.
+4. **Teste o X500 com e-mail criado na origem.** Um e-mail criado no destino não prova nada, porque já nasce com endereço do destino.
+5. **Uma evidência visual e uma por comando.** O teste no Outlook mostra que funciona para o usuário; o kit mostra por que funciona.
 
 ---
 

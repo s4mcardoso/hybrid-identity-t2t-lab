@@ -261,7 +261,7 @@ Onde o lab está nessa linha do tempo (o mapa visual completo está em [Objetivo
 | 4 | Power Platform, do Validate ao cutover | Piloto | ✅ | [Guia do Power Platform](odm-m365/power-platform.md) |
 | 5 | Pré-carga de e-mail (27/11) e X500 pelo Entra Connect | Pré-carga | ✅ | [Guia do Entra Connect](entra-connect/regras-e-x500.md) |
 | 6 | Delta 1 de e-mail e nova validação com o kit | Deltas | ✅ | [Guia de e-mail](odm-m365/email.md#2-o-delta-no-laboratório) |
-| 7 | Passada final, Switch e teste do X500 de ponta a ponta | Corte e hypercare | ⬜ | |
+| 7 | Passada final, Switch e teste do X500 de ponta a ponta | Corte e hypercare | ✅ | [Guia de e-mail](odm-m365/email.md#3-a-passada-final) |
 | 8 | OneDrive | Pré-carga e deltas | ⬜ | |
 | 9 | Teams, grupos e SharePoint | Pré-carga e deltas | ⬜ | |
 | 10 | Sincronização de senha (filtro nos DCs) | Identidade | ⬜ | |
