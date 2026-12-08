@@ -2416,7 +2416,8 @@ foreach (`$g in `$plano) {
 }
 Write-Output ""
 "@ }
-    return $criar + @"
+    # a quebra de linha entre as duas partes é obrigatória: sem ela, a última linha de $criar gruda no Get-ADGroup
+    return $criar + "`r`n" + @"
 Get-ADGroup -Filter "Name -like 'LAB-*'" -Properties mail, proxyAddresses, member, whenCreated |
     Sort-Object Name |
     Select-Object Name, GroupCategory, GroupScope, mail,
@@ -2449,8 +2450,8 @@ function Invoke-GruposAD {
         Etapa "Plano"
         Campo "Onde" "CN=Users de $($f.Dominio) (no escopo do Entra Connect)"
         Campo "Lista" ("LAB-DL-{0}  · distribuição, universal, mail lab-dl-{1}@{2}" -f $f.Sufixo, $f.Sufixo.ToLower(), $f.Dominio)
-        Campo "Grupo com e-mail" ("LAB-MESG-{0} · segurança, universal, mail lab-mesg-{1}@{2}" -f $f.Sufixo, $f.Sufixo.ToLower(), $f.Dominio)
-        Campo "Grupo de segurança" ("LAB-SG-{0}  · segurança, global, sem e-mail" -f $f.Sufixo)
+        Campo "Com e-mail" ("LAB-MESG-{0} · segurança, universal, mail lab-mesg-{1}@{2}" -f $f.Sufixo, $f.Sufixo.ToLower(), $f.Dominio)
+        Campo "Segurança" ("LAB-SG-{0}  · segurança, global, sem e-mail" -f $f.Sufixo)
         Campo "Membros" ($membros -join ", ")
         if (-not (Confirmar "Criar ou completar?")) { Encerrar "Cancelado antes de qualquer mudança." }
         $saida = Rodar-NaVM $vmrun $dc $cred (Script-GruposAD $f.Sufixo $membros) "criar os grupos de teste"
