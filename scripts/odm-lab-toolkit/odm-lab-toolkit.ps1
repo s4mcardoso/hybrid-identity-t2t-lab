@@ -1780,21 +1780,40 @@ function Exo-Origem($r) {
 
 function Invoke-ObjetosExchange {
     Titulo "OBJETOS DO EXCHANGE" "lista, grupo com e-mail, contato, caixa compartilhada e sala, criados na nuvem"
-    $t = @(Escolher-Tenants -Unico)[0]
     Write-Host ""
-    Write-Host "     [1]  Criar ou completar os objetos -Cloud   " -ForegroundColor Cyan -NoNewline; Write-Host "e depois conferir" -ForegroundColor Gray
-    Write-Host "     [2]  Só conferir                            " -ForegroundColor Cyan -NoNewline; Write-Host "todos os LAB-* do tenant, da nuvem e do AD (não cria nada)" -ForegroundColor Gray
+    Write-Host "     [1]  Criar ou completar os objetos -Cloud   " -ForegroundColor Cyan -NoNewline; Write-Host "num tenant, e depois conferir" -ForegroundColor Gray
+    Write-Host "     [2]  Só conferir                            " -ForegroundColor Cyan -NoNewline; Write-Host "os LAB-* da nuvem e do AD, num tenant ou nos dois lado a lado (não cria nada)" -ForegroundColor Gray
     Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
     $modoExo = Ler-Opcao "Opção:" @("1", "2")
-    $membros = @($script:Membros)
-    if ($modoExo -eq "1") {
-        $r = Pergunta ("Membros (Enter = {0}):" -f ($script:Membros -join ","))
-        if ($r) { $membros = @($r -split '\s*,\s*' | Where-Object { $_ }) }
+
+    if ($modoExo -eq "2") {
+        $tenants = @(Escolher-Tenants)
+        $porTenant = [ordered]@{}
+        foreach ($t in $tenants) {
+            $dom = Conectar-ExchangeTenant $t
+            try {
+                $ref = "{0}@{1}" -f $script:Membros[0], $dom
+                $linhas = @(Coletar-ObjetosLab $ref)
+                $papel = if ($t -eq $script:Origem) { "ORIGEM" } else { "DESTINO" }
+                Etapa ("Conferência na {0} ({1})" -f $papel, $dom)
+                Info "IsDirSynced = True quer dizer que o objeto veio do AD pelo Entra Connect."
+                Info "grupo de segurança sem e-mail não aparece aqui (o Exchange só lista o que tem e-mail)."
+                Tabela $linhas @("Nome", "Tipo", "IsDirSynced", "Origem", "Email")
+                $porTenant[$t] = $linhas
+            } finally {
+                Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+            }
+        }
+        if ($porTenant.Count -eq 2) { Comparar-ObjetosLab $porTenant[$script:Origem] $porTenant[$script:Destino] }
+        return
     }
 
+    $t = @(Escolher-Tenants -Unico)[0]
+    $membros = @($script:Membros)
+    $r = Pergunta ("Membros (Enter = {0}):" -f ($script:Membros -join ","))
+    if ($r) { $membros = @($r -split '\s*,\s*' | Where-Object { $_ }) }
     $dom = Conectar-ExchangeTenant $t
     try {
-        if ($modoExo -eq "2") { Conferir-ObjetosExchange $dom @($membros | ForEach-Object { if ($_ -like "*@*") { $_ } else { "$_@$dom" } } | Select-Object -First 1); return }
         Etapa "Membros"
         $upns = @()
         foreach ($m in $membros) {
@@ -1875,29 +1894,47 @@ function Invoke-ObjetosExchange {
             if (-not $script:Simular) { Ok "LAB-Sala-Cloud criada" }
         } else { Ok "LAB-Sala-Cloud já existe" }
 
-        Conferir-ObjetosExchange $dom $m1
+        Etapa "Conferência: de onde veio cada objeto"
+        Info "IsDirSynced = True quer dizer que o objeto veio do AD pelo Entra Connect."
+        Tabela @(Coletar-ObjetosLab $m1) @("Nome", "Tipo", "IsDirSynced", "Origem", "Email")
     } finally {
         Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
     }
 }
 
-function Conferir-ObjetosExchange([string]$dom, [string]$Referencia) {
-        Etapa "Conferência: de onde veio cada objeto"
-        Info "IsDirSynced = True quer dizer que o objeto veio do AD pelo Entra Connect."
-        Info "grupo de segurança sem e-mail não aparece aqui (o Exchange só lista o que tem e-mail)."
-        $lista = @(Get-Recipient -Filter "Name -like 'LAB-*' -or DisplayName -like 'LAB-*'" -ResultSize Unlimited -ErrorAction SilentlyContinue)
-        if ($Referencia) { $lista += @(Get-Recipient -Identity $Referencia -ErrorAction SilentlyContinue) }
-        $lista = @($lista | Sort-Object Guid -Unique)
-        $linhas = foreach ($x in ($lista | Sort-Object DisplayName)) {
-            [pscustomobject]@{
-                Nome        = $x.DisplayName
-                Tipo        = $x.RecipientTypeDetails
-                IsDirSynced = $x.IsDirSynced
-                Origem      = Exo-Origem $x
-                Email       = $x.PrimarySmtpAddress
-            }
+# todos os destinatários LAB-* do tenant conectado, mais um usuário de referência
+function Coletar-ObjetosLab([string]$Referencia) {
+    $lista = @(Get-Recipient -Filter "Name -like 'LAB-*' -or DisplayName -like 'LAB-*'" -ResultSize Unlimited -ErrorAction SilentlyContinue)
+    if ($Referencia) { $lista += @(Get-Recipient -Identity $Referencia -ErrorAction SilentlyContinue) }
+    $lista = @($lista | Sort-Object Guid -Unique)
+    foreach ($x in ($lista | Sort-Object DisplayName)) {
+        [pscustomobject]@{
+            Nome        = $x.DisplayName
+            Tipo        = $x.RecipientTypeDetails
+            IsDirSynced = $x.IsDirSynced
+            Origem      = Exo-Origem $x
+            Email       = $x.PrimarySmtpAddress
         }
-        Tabela $linhas @("Nome", "Tipo", "IsDirSynced", "Origem", "Email")
+    }
+}
+
+# lado a lado: cada objeto e como ele está na origem e no destino
+function Comparar-ObjetosLab($Origem, $Destino) {
+    Etapa "Lado a lado: origem x destino"
+    $nomes = @(@($Origem) + @($Destino) | ForEach-Object { $_.Nome } | Where-Object { $_ } | Sort-Object -Unique)
+    $linhas = foreach ($n in $nomes) {
+        $o = @($Origem | Where-Object Nome -eq $n)[0]
+        $d = @($Destino | Where-Object Nome -eq $n)[0]
+        $situacao = if ($o -and $d) { "nos dois" } elseif ($o) { "só na origem" } else { "só no destino" }
+        [pscustomobject]@{
+            Nome         = $n
+            Situacao     = $situacao
+            "Na origem"  = if ($o) { "{0} · {1}" -f $o.Origem, $o.Email } else { "-" }
+            "No destino" = if ($d) { "{0} · {1}" -f $d.Origem, $d.Email } else { "-" }
+        }
+    }
+    Tabela $linhas @("Nome", "Situacao", "Na origem", "No destino")
+    Info "'-Cloud' só na origem é o esperado antes do ODM migrar. Objeto do AD da nexus.lab nos dois chegou pela sincronização, sem migração."
 }
 
 # ##################################################################################
