@@ -1790,12 +1790,13 @@ function Invoke-ObjetosExchange {
         }
         if ($upns.Count -lt 2) { Encerrar "São precisos pelo menos 2 membros válidos." }
         $m1 = $upns[0]; $m2 = $upns[1]; $m3 = if ($upns.Count -ge 3) { $upns[2] } else { $upns[1] }
+        $c1 = ($m1 -split "@")[0]; $c2 = ($m2 -split "@")[0]; $c3 = ($m3 -split "@")[0]
 
         $plano = @(
-            [pscustomobject]@{ Nome = "LAB-DL-Cloud";            Tipo = "Lista de distribuição";         Detalhe = "membros: $m1, $m2" }
-            [pscustomobject]@{ Nome = "LAB-MESG-Cloud";          Tipo = "Grupo de segurança com e-mail"; Detalhe = "membros: $m2, $m3" }
+            [pscustomobject]@{ Nome = "LAB-DL-Cloud";            Tipo = "Lista de distribuição";         Detalhe = "membros: $c1, $c2" }
+            [pscustomobject]@{ Nome = "LAB-MESG-Cloud";          Tipo = "Grupo de segurança com e-mail"; Detalhe = "membros: $c2, $c3" }
             [pscustomobject]@{ Nome = "LAB-Contato-Cloud";       Tipo = "Contato de e-mail";             Detalhe = "contato.lab@exemplo.com" }
-            [pscustomobject]@{ Nome = "LAB-Compartilhada-Cloud"; Tipo = "Caixa compartilhada";           Detalhe = "FullAccess: $m1 · SendAs: $m2" }
+            [pscustomobject]@{ Nome = "LAB-Compartilhada-Cloud"; Tipo = "Caixa compartilhada";           Detalhe = "FullAccess: $c1 · SendAs: $c2" }
             [pscustomobject]@{ Nome = "LAB-Sala-Cloud";          Tipo = "Caixa de sala";                 Detalhe = "-" }
         )
         Etapa "Plano"
@@ -1833,7 +1834,7 @@ function Invoke-ObjetosExchange {
         $nova = $false
         if (-not (Exo-Existe "LAB-Compartilhada-Cloud")) {
             Mudar "criaria LAB-Compartilhada-Cloud" {
-                New-Mailbox -Shared -Name "LAB-Compartilhada-Cloud" -Alias "lab-compartilhada-cloud" -PrimarySmtpAddress "lab-compartilhada-cloud@$dom" | Out-Null
+                New-Mailbox -Shared -Name "LAB-Compartilhada-Cloud" -Alias "lab-compartilhada-cloud" -PrimarySmtpAddress "lab-compartilhada-cloud@$dom" -WarningAction SilentlyContinue | Out-Null
             } | Out-Null
             if (-not $script:Simular) { Ok "LAB-Compartilhada-Cloud criada"; $nova = $true }
         } else { Ok "LAB-Compartilhada-Cloud já existe" }
@@ -1850,12 +1851,12 @@ function Invoke-ObjetosExchange {
         if (-not $sa.Count) {
             Mudar "daria SendAs a $m2" { Add-RecipientPermission -Identity "LAB-Compartilhada-Cloud" -Trustee $m2 -AccessRights SendAs -Confirm:$false | Out-Null } | Out-Null
         }
-        if (-not $script:Simular) { Ok "FullAccess: $m1 · SendAs: $m2" }
+        if (-not $script:Simular) { Ok "FullAccess: $c1 · SendAs: $c2" }
 
         Etapa "Caixa de sala"
         if (-not (Exo-Existe "LAB-Sala-Cloud")) {
             Mudar "criaria LAB-Sala-Cloud" {
-                New-Mailbox -Room -Name "LAB-Sala-Cloud" -Alias "lab-sala-cloud" -PrimarySmtpAddress "lab-sala-cloud@$dom" | Out-Null
+                New-Mailbox -Room -Name "LAB-Sala-Cloud" -Alias "lab-sala-cloud" -PrimarySmtpAddress "lab-sala-cloud@$dom" -WarningAction SilentlyContinue | Out-Null
             } | Out-Null
             if (-not $script:Simular) { Ok "LAB-Sala-Cloud criada" }
         } else { Ok "LAB-Sala-Cloud já existe" }
@@ -1864,16 +1865,16 @@ function Invoke-ObjetosExchange {
         Info "IsDirSynced = True quer dizer que o objeto veio do AD pelo Entra Connect."
         $lista = @(Get-Recipient -Filter "Name -like 'LAB-*'" -ResultSize Unlimited -ErrorAction SilentlyContinue)
         $lista += @(Get-Recipient -Identity $m1 -ErrorAction SilentlyContinue)
-        $linhas = foreach ($x in ($lista | Sort-Object Name)) {
+        $linhas = foreach ($x in ($lista | Sort-Object DisplayName)) {
             [pscustomobject]@{
-                Nome        = $x.Name
+                Nome        = $x.DisplayName
                 Tipo        = $x.RecipientTypeDetails
-                Email       = $x.PrimarySmtpAddress
                 IsDirSynced = $x.IsDirSynced
                 Origem      = Exo-Origem $x
+                Email       = $x.PrimarySmtpAddress
             }
         }
-        Tabela $linhas @("Nome", "Tipo", "Email", "IsDirSynced", "Origem")
+        Tabela $linhas @("Nome", "Tipo", "IsDirSynced", "Origem", "Email")
     } finally {
         Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
     }
