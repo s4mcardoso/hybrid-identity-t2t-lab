@@ -1921,18 +1921,39 @@ function Cortar([string]$t, [int]$n) {
     return $t.Substring(0, $n - 1) + "…"
 }
 
-# todos os destinatários LAB-* do tenant conectado, mais um usuário de referência
+# todos os destinatários LAB-* do tenant conectado, mais um usuário de referência,
+# com membros (listas e grupos), acessos (caixas) e endereços X500 para comparar entre tenants
+function Antes-Arroba([string]$v) { return ([string]$v -split "@")[0].ToLower() }
 function Coletar-ObjetosLab([string]$Referencia) {
     $lista = @(Get-Recipient -Filter "Name -like 'LAB-*' -or DisplayName -like 'LAB-*'" -ResultSize Unlimited -ErrorAction SilentlyContinue)
     if ($Referencia) { $lista += @(Get-Recipient -Identity $Referencia -ErrorAction SilentlyContinue) }
     $lista = @($lista | Sort-Object Guid -Unique)
     foreach ($x in ($lista | Sort-Object DisplayName)) {
+        $tipo = [string]$x.RecipientTypeDetails
+        $membros = $null; $fa = $null; $sa = $null
+        if ($tipo -in "MailUniversalDistributionGroup", "MailUniversalSecurityGroup") {
+            $membros = @(Get-DistributionGroupMember -Identity $x.Guid.ToString() -ResultSize Unlimited -ErrorAction SilentlyContinue |
+                ForEach-Object { $_.DisplayName } | Sort-Object) -join ", "
+        }
+        if ($tipo -in "SharedMailbox", "RoomMailbox") {
+            $fa = @(Get-MailboxPermission -Identity $x.Guid.ToString() -ErrorAction SilentlyContinue |
+                Where-Object { -not $_.IsInherited -and $_.AccessRights -contains "FullAccess" -and $_.User -notlike "NT AUTHORITY*" } |
+                ForEach-Object { Antes-Arroba $_.User } | Sort-Object -Unique) -join ", "
+            $sa = @(Get-RecipientPermission -Identity $x.Guid.ToString() -ErrorAction SilentlyContinue |
+                Where-Object { $_.AccessRights -contains "SendAs" -and $_.Trustee -notlike "NT AUTHORITY*" } |
+                ForEach-Object { Antes-Arroba $_.Trustee } | Sort-Object -Unique) -join ", "
+        }
         [pscustomobject]@{
             Nome        = $x.DisplayName
-            Tipo        = Tipo-Curto ([string]$x.RecipientTypeDetails)
+            Tipo        = Tipo-Curto $tipo
             IsDirSynced = [bool]$x.IsDirSynced
             Origem      = if ($x.IsDirSynced) { "AD" } else { "Nuvem" }
             Email       = [string]$x.PrimarySmtpAddress
+            LegDN       = [string]$x.LegacyExchangeDN
+            X500        = @($x.EmailAddresses | Where-Object { "$_" -like "X500:*" } | ForEach-Object { ("$_").Substring(5) })
+            Membros     = $membros
+            FullAccess  = $fa
+            SendAs      = $sa
         }
     }
 }
@@ -1970,6 +1991,34 @@ function Comparar-ObjetosLab($Origem, $Destino) {
     }
     Write-Host ""
     Write-Host "   Origem e Destino: Nuvem = criado no Microsoft 365 · AD = sincronizado · — = não existe" -ForegroundColor DarkGray
+
+    # o que existe nos dois: chegou certo?
+    $comuns = @($nomes | Where-Object { $n = $_; @($Origem | Where-Object Nome -eq $n).Count -and @($Destino | Where-Object Nome -eq $n).Count })
+    if (-not $comuns.Count) { return }
+    Etapa "Chegou certo? (o que existe nos dois)"
+    foreach ($n in $comuns) {
+        $o = @($Origem | Where-Object Nome -eq $n)[0]
+        $d = @($Destino | Where-Object Nome -eq $n)[0]
+        Write-Host ("   {0}" -f $n) -ForegroundColor White
+        $itens = @()
+        if ($null -ne $o.Membros)    { $itens += ,@("Membros",    $o.Membros,    $d.Membros) }
+        if ($null -ne $o.FullAccess) { $itens += ,@("FullAccess", $o.FullAccess, $d.FullAccess) }
+        if ($null -ne $o.SendAs)     { $itens += ,@("SendAs",     $o.SendAs,     $d.SendAs) }
+        foreach ($it in $itens) {
+            $vo = if ($it[1]) { $it[1] } else { "(nenhum)" }
+            $vd = if ($it[2]) { $it[2] } else { "(nenhum)" }
+            if ($vo -eq $vd) { Write-Host ("      [ OK ] {0,-11} iguais: {1}" -f $it[0], $vo) -ForegroundColor Green }
+            else { Write-Host ("      [ XX ] {0,-11} origem: {1}  ·  destino: {2}" -f $it[0], $vo, $vd) -ForegroundColor Red }
+        }
+        # X500: o LegacyExchangeDN da origem precisa estar como X500 no destino
+        if ($o.LegDN) {
+            if (@($d.X500) -contains $o.LegDN) { Write-Host "      [ OK ] X500        o endereço antigo da origem está no destino" -ForegroundColor Green }
+            elseif ($d.Origem -eq "AD") { Write-Host "      [ !! ] X500        falta no destino. Objeto do AD: o X500 tem que vir pelo Entra Connect (o ODM é recusado)" -ForegroundColor Yellow }
+            else { Write-Host "      [ XX ] X500        falta no destino: respostas a e-mails antigos para este endereço vão voltar (IMCEAEX)" -ForegroundColor Red }
+        }
+    }
+    Write-Host ""
+    Write-Host "   Membros e acessos comparados pelo nome (antes do @), porque o domínio muda entre os tenants." -ForegroundColor DarkGray
 }
 
 # ##################################################################################
