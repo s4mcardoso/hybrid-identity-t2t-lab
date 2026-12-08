@@ -17,6 +17,7 @@
       POPULAR O LAB
         [7]  Usuários de teste           criar e remover em lote (cloud-only)
         [8]  Grupos e Teams do piloto    Team, grupo do Microsoft 365 e grupo de segurança
+        [12] Objetos do Exchange         lista, grupo com e-mail, contato, caixa compartilhada e sala
       SENHAS
         [9]  Nuvem                       todas as contas de nuvem, com nível de risco e alerta
         [10] AD local                    rodar no controlador de domínio
@@ -1742,6 +1743,143 @@ function Grupos-SG([string]$Nome, $Ids) {
 }
 
 # ##################################################################################
+#  OBJETOS DO EXCHANGE
+#  Lista de distribuição, grupo de segurança com e-mail, contato, caixa
+#  compartilhada (FullAccess e SendAs) e caixa de sala, criados na NUVEM.
+#  Os nomes terminam em -Cloud. Os criados no AD terminam em -NexusAD e -AcmeAD,
+#  e a conferência do fim mostra todos os LAB-* com a origem de cada um.
+# ##################################################################################
+function Conectar-ExchangeTenant([string]$Tenant) {
+    Garantir-Modulo "ExchangeOnlineManagement"
+    Info "login de ADMIN do Exchange Online do tenant $Tenant."
+    Info "se a janela sugerir a conta de outro tenant, clique em 'Usar outra conta'."
+    Tentar-Login "Exchange Online" { Connect-ExchangeOnline -ShowBanner:$false -ErrorAction Stop }
+    $inicial = (Get-AcceptedDomain | Where-Object InitialDomain).DomainName
+    Write-Host ""
+    Campo "Organização" (Get-OrganizationConfig).DisplayName
+    Campo "Tenant" $inicial
+    if ($inicial -ne $Tenant) {
+        Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+        Encerrar "Login no tenant errado: esperado $Tenant, conectado em $inicial. Nada foi alterado."
+    }
+    return $inicial
+}
+
+function Exo-Existe([string]$Nome) {
+    return [bool](Get-Recipient -Identity $Nome -ErrorAction SilentlyContinue)
+}
+
+function Exo-Origem($r) {
+    if ($r.IsDirSynced) { return "AD (sincronizado)" } else { return "Nuvem" }
+}
+
+function Invoke-ObjetosExchange {
+    Titulo "OBJETOS DO EXCHANGE" "lista, grupo com e-mail, contato, caixa compartilhada e sala, criados na nuvem"
+    $t = @(Escolher-Tenants -Unico)[0]
+    $r = Pergunta ("Membros (Enter = {0}):" -f ($script:Membros -join ","))
+    $membros = if ($r) { @($r -split '\s*,\s*' | Where-Object { $_ }) } else { @($script:Membros) }
+
+    $dom = Conectar-ExchangeTenant $t
+    try {
+        Etapa "Membros"
+        $upns = @()
+        foreach ($m in $membros) {
+            $upn = if ($m -like "*@*") { $m } else { "$m@$dom" }
+            $rc = Get-Recipient -Identity $upn -ErrorAction SilentlyContinue
+            if ($rc) { $upns += $upn; Ok ("{0}  ({1})" -f $upn, (Exo-Origem $rc)) } else { Aviso "$upn não existe neste tenant: ignorado" }
+        }
+        if ($upns.Count -lt 2) { Encerrar "São precisos pelo menos 2 membros válidos." }
+        $m1 = $upns[0]; $m2 = $upns[1]; $m3 = if ($upns.Count -ge 3) { $upns[2] } else { $upns[1] }
+
+        $plano = @(
+            [pscustomobject]@{ Nome = "LAB-DL-Cloud";            Tipo = "Lista de distribuição";         Detalhe = "membros: $m1, $m2" }
+            [pscustomobject]@{ Nome = "LAB-MESG-Cloud";          Tipo = "Grupo de segurança com e-mail"; Detalhe = "membros: $m2, $m3" }
+            [pscustomobject]@{ Nome = "LAB-Contato-Cloud";       Tipo = "Contato de e-mail";             Detalhe = "contato.lab@exemplo.com" }
+            [pscustomobject]@{ Nome = "LAB-Compartilhada-Cloud"; Tipo = "Caixa compartilhada";           Detalhe = "FullAccess: $m1 · SendAs: $m2" }
+            [pscustomobject]@{ Nome = "LAB-Sala-Cloud";          Tipo = "Caixa de sala";                 Detalhe = "-" }
+        )
+        Etapa "Plano"
+        foreach ($p in $plano) {
+            $estado = if (Exo-Existe $p.Nome) { "já existe" } else { "criar" }
+            Write-Host ("   {0,-25} {1,-31} {2,-10} {3}" -f $p.Nome, $p.Tipo, $estado, $p.Detalhe) -ForegroundColor Gray
+        }
+        if (-not (Confirmar "Criar ou completar os objetos?")) { Encerrar "Cancelado antes de qualquer mudança." }
+
+        Etapa "Lista de distribuição"
+        if (-not (Exo-Existe "LAB-DL-Cloud")) {
+            Mudar "criaria LAB-DL-Cloud" {
+                New-DistributionGroup -Name "LAB-DL-Cloud" -Alias "lab-dl-cloud" -PrimarySmtpAddress "lab-dl-cloud@$dom" -Type Distribution -Members $m1, $m2 | Out-Null
+            } | Out-Null
+            if (-not $script:Simular) { Ok "LAB-DL-Cloud criada" }
+        } else { Ok "LAB-DL-Cloud já existe" }
+
+        Etapa "Grupo de segurança com e-mail"
+        if (-not (Exo-Existe "LAB-MESG-Cloud")) {
+            Mudar "criaria LAB-MESG-Cloud" {
+                New-DistributionGroup -Name "LAB-MESG-Cloud" -Alias "lab-mesg-cloud" -PrimarySmtpAddress "lab-mesg-cloud@$dom" -Type Security -Members $m2, $m3 | Out-Null
+            } | Out-Null
+            if (-not $script:Simular) { Ok "LAB-MESG-Cloud criado" }
+        } else { Ok "LAB-MESG-Cloud já existe" }
+
+        Etapa "Contato de e-mail"
+        if (-not (Exo-Existe "LAB-Contato-Cloud")) {
+            Mudar "criaria LAB-Contato-Cloud" {
+                New-MailContact -Name "LAB-Contato-Cloud" -Alias "lab-contato-cloud" -ExternalEmailAddress "contato.lab@exemplo.com" | Out-Null
+            } | Out-Null
+            if (-not $script:Simular) { Ok "LAB-Contato-Cloud criado" }
+        } else { Ok "LAB-Contato-Cloud já existe" }
+
+        Etapa "Caixa compartilhada"
+        $nova = $false
+        if (-not (Exo-Existe "LAB-Compartilhada-Cloud")) {
+            Mudar "criaria LAB-Compartilhada-Cloud" {
+                New-Mailbox -Shared -Name "LAB-Compartilhada-Cloud" -Alias "lab-compartilhada-cloud" -PrimarySmtpAddress "lab-compartilhada-cloud@$dom" | Out-Null
+            } | Out-Null
+            if (-not $script:Simular) { Ok "LAB-Compartilhada-Cloud criada"; $nova = $true }
+        } else { Ok "LAB-Compartilhada-Cloud já existe" }
+        if (-not $script:Simular) {
+            # a caixa recém-criada pode levar alguns segundos para aceitar permissões
+            for ($i = 0; $i -lt 6 -and -not (Get-Mailbox -Identity "LAB-Compartilhada-Cloud" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 10 }
+            if ($nova) { Start-Sleep -Seconds 15 }
+        }
+        $fa = @(Get-MailboxPermission -Identity "LAB-Compartilhada-Cloud" -User $m1 -ErrorAction SilentlyContinue | Where-Object { $_.AccessRights -contains "FullAccess" })
+        if (-not $fa.Count) {
+            Mudar "daria FullAccess a $m1" { Add-MailboxPermission -Identity "LAB-Compartilhada-Cloud" -User $m1 -AccessRights FullAccess -InheritanceType All | Out-Null } | Out-Null
+        }
+        $sa = @(Get-RecipientPermission -Identity "LAB-Compartilhada-Cloud" -Trustee $m2 -ErrorAction SilentlyContinue | Where-Object { $_.AccessRights -contains "SendAs" })
+        if (-not $sa.Count) {
+            Mudar "daria SendAs a $m2" { Add-RecipientPermission -Identity "LAB-Compartilhada-Cloud" -Trustee $m2 -AccessRights SendAs -Confirm:$false | Out-Null } | Out-Null
+        }
+        if (-not $script:Simular) { Ok "FullAccess: $m1 · SendAs: $m2" }
+
+        Etapa "Caixa de sala"
+        if (-not (Exo-Existe "LAB-Sala-Cloud")) {
+            Mudar "criaria LAB-Sala-Cloud" {
+                New-Mailbox -Room -Name "LAB-Sala-Cloud" -Alias "lab-sala-cloud" -PrimarySmtpAddress "lab-sala-cloud@$dom" | Out-Null
+            } | Out-Null
+            if (-not $script:Simular) { Ok "LAB-Sala-Cloud criada" }
+        } else { Ok "LAB-Sala-Cloud já existe" }
+
+        Etapa "Conferência: de onde veio cada objeto"
+        Info "IsDirSynced = True quer dizer que o objeto veio do AD pelo Entra Connect."
+        $lista = @(Get-Recipient -Filter "Name -like 'LAB-*'" -ResultSize Unlimited -ErrorAction SilentlyContinue)
+        $lista += @(Get-Recipient -Identity $m1 -ErrorAction SilentlyContinue)
+        $linhas = foreach ($x in ($lista | Sort-Object Name)) {
+            [pscustomobject]@{
+                Nome        = $x.Name
+                Tipo        = $x.RecipientTypeDetails
+                Email       = $x.PrimarySmtpAddress
+                IsDirSynced = $x.IsDirSynced
+                Origem      = Exo-Origem $x
+            }
+        }
+        Tabela $linhas @("Nome", "Tipo", "Email", "IsDirSynced", "Origem")
+    } finally {
+        Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+    }
+}
+
+# ##################################################################################
 #  KIT DE VALIDAÇÃO
 #  Cria conteúdo conhecido nas contas de teste da origem (e-mails, pasta, anexo,
 #  reunião, contato e OneDrive) e valida a migração em 6 camadas, com relatório HTML.
@@ -3330,6 +3468,7 @@ $acoes = [ordered]@{
     "6"  = @{ Secao = "POWER PLATFORM";     Rotulo = "Diagnóstico BAP";             Desc = "metadados de um ambiente na BAP, com JSON (só leitura)";   Acao = { Invoke-PPDiagnosticoBAP } }
     "7"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Usuários de teste";           Desc = "criar e remover em lote (cloud-only)";                     Acao = { Invoke-Usuarios } }
     "8"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Grupos e Teams do piloto";    Desc = "Team, grupo do Microsoft 365 e grupo de segurança";        Acao = { Invoke-GruposTeams } }
+    "12" = @{ Secao = "POPULAR O LAB";      Rotulo = "Objetos do Exchange";         Desc = "lista, grupo com e-mail, contato, compartilhada e sala";   Acao = { Invoke-ObjetosExchange } }
     "9"  = @{ Secao = "SENHAS";             Rotulo = "Nuvem";                       Desc = "todas as contas de nuvem, com alerta nas críticas";        Acao = { Invoke-SenhasNuvem } }
     "10" = @{ Secao = "SENHAS";             Rotulo = "AD local";                    Desc = "rodar no controlador de domínio";                          Acao = { Invoke-SenhasAD } }
     "11" = @{ Secao = "VALIDAR A MIGRAÇÃO"; Rotulo = "Kit de validação";            Desc = "conteúdo conhecido, OneDrive e relatório HTML";            Acao = { Invoke-KitValidacao -Tenant $script:Origem -TenantDestino $script:Destino -Simular:$script:Simular } }

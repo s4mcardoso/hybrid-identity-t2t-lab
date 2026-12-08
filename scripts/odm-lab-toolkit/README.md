@@ -18,6 +18,7 @@ Nasceu do meu lab ([Entra Connect + Quest ODM no VMware](../../README.md)) para 
 | 6. Power Platform: Diagnóstico BAP | Mostra o que a API administrativa do Power Platform (BAP) devolve para os ambientes escolhidos, marca os campos vazios, confere se o Default do destino tem Dataverse e salva o JSON completo em `.\diagnosticos` | Não |
 | 7. Usuários de teste | Cria e remove usuários cloud-only em lote, com prefixo e numeração | Sim |
 | 8. Grupos e Teams do piloto | Team privado (mensagem e arquivo), grupo do Microsoft 365 sem Team (conversa e arquivo) e grupo de segurança | Sim |
+| 12. Objetos do Exchange | Lista de distribuição, grupo de segurança com e-mail, contato, caixa compartilhada (FullAccess e SendAs) e caixa de sala, todos com o sufixo -Cloud. No fim, mostra todos os LAB-* e se cada um veio da nuvem ou do AD | Sim |
 | 9. Senhas: Nuvem | Padroniza a senha das contas de nuvem, com nível de risco e alerta em cada uma | Sim |
 | 10. Senhas: AD local | Padroniza a senha no AD (rodar no controlador de domínio) | Sim |
 | 11. Kit de validação | Cria conteúdo conhecido nas contas de teste e valida a migração em 6 camadas, com relatório HTML | Depende do modo |
