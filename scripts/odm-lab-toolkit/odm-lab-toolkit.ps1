@@ -25,6 +25,9 @@
         [11] Kit de validação            conteúdo conhecido, OneDrive e relatório HTML
       LAB (VMWARE)
         [13] VMs do lab                  ligar, reiniciar e desligar as VMs na ordem certa (DCs primeiro)
+      AD PELO HOST (via VMware Tools, sem rede nem WinRM)
+        [14] Grupos de teste no AD       cria e lista grupos LAB-* no DC da floresta escolhida
+        [15] Sincronizar Entra Connect   ciclo Delta nos SRV-ADC e resultado dos conectores
 
     Regras que valem para todas as opções:
       - Todo login confere se caiu no tenant certo antes de qualquer mudança.
@@ -2297,6 +2300,201 @@ function Invoke-VMs {
 }
 
 # ##################################################################################
+#  AD PELO HOST
+#  Roda PowerShell dentro das VMs pelo VMware Tools (vmrun runProgramInGuest):
+#  não precisa de rede nem de WinRM entre o PC e o domínio.
+#  O toolkit copia o script para C:\Windows\Temp da VM, roda, traz a saída e apaga.
+#  A credencial de admin do domínio é pedida na hora e fica só na memória.
+# ##################################################################################
+function Credencial-Floresta([string]$Floresta) {
+    if (-not $script:CredAD) { $script:CredAD = @{} }
+    if (-not $script:CredAD.ContainsKey($Floresta)) {
+        Info ("credencial de admin do domínio {0} (ex.: {1}\Administrator). Fica só na memória enquanto o toolkit estiver aberto." -f $Floresta, ($Floresta.Split(".")[0].ToUpper()))
+        $c = Get-Credential -Message "Admin do domínio $Floresta"
+        if (-not $c) { Encerrar "Sem credencial, nada foi feito." }
+        $script:CredAD[$Floresta] = $c
+    }
+    return $script:CredAD[$Floresta]
+}
+
+function VM-Do([string]$Vmrun, [int]$Ordem, [string]$Floresta) {
+    $vm = @(Listar-VMs $Vmrun | Where-Object { $_.Ordem -eq $Ordem -and $_.Nome -match $Floresta })[0]
+    if (-not $vm) { Encerrar "Não achei a VM de ordem $Ordem da floresta $Floresta na biblioteca do VMware." }
+    if ($vm.Estado -ne "Ligada") { Encerrar "$($vm.Nome) está $($vm.Estado.ToLower()). Ligue pela opção [13] e tente de novo." }
+    if ((IP-VM $Vmrun $vm) -eq "subindo") { Encerrar "$($vm.Nome) ainda está subindo (VMware Tools sem responder). Espere um pouco e tente de novo." }
+    return $vm
+}
+
+# roda um bloco de script dentro da VM e devolve o texto da saída
+function Rodar-NaVM([string]$Vmrun, $vm, $Cred, [string]$Script, [string]$Descricao) {
+    if ($script:Simular) { Sim "rodaria em $($vm.Nome): $Descricao"; return $null }
+    $ErrorActionPreference = "Continue"
+    $id = [guid]::NewGuid().ToString("N").Substring(0, 8)
+    $localPs1 = Join-Path $env:TEMP "lab-$id.ps1"
+    $localOut = Join-Path $env:TEMP "lab-$id.txt"
+    $vmPs1 = "C:\Windows\Temp\lab-$id.ps1"
+    $vmOut = "C:\Windows\Temp\lab-$id.txt"
+    $corpo = "`$ErrorActionPreference = 'Continue'`r`n& {`r`n$Script`r`n} *>&1 | Out-File -FilePath '$vmOut' -Encoding utf8 -Width 220"
+    [IO.File]::WriteAllText($localPs1, $corpo, (New-Object System.Text.UTF8Encoding($true)))
+    $u = $Cred.UserName
+    $p = $Cred.GetNetworkCredential().Password
+    $base = @("-T", "ws", "-gu", $u, "-gp", $p)
+    try {
+        Info "rodando em $($vm.Nome): $Descricao..."
+        $r = Rodar-Vmrun $Vmrun ($base + @("copyFileFromHostToGuest", $vm.Caminho, $localPs1, $vmPs1))
+        if (-not $r.Ok) {
+            if ($r.Saida -match 'authentication|credential|password|senha|logon') {
+                $script:CredAD.Remove(($vm.Floresta)) | Out-Null
+                Encerrar "A VM recusou a credencial ($u). Confira usuário e senha e rode de novo."
+            }
+            Encerrar "Não consegui copiar o script para $($vm.Nome): $($r.Saida)"
+        }
+        $ps = "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+        $r = Rodar-Vmrun $Vmrun ($base + @("runProgramInGuest", $vm.Caminho, $ps, "-NoProfile -ExecutionPolicy Bypass -File $vmPs1"))
+        if (-not $r.Ok -and $r.Saida -notmatch 'non-zero exit code') { Aviso "o vmrun reclamou: $($r.Saida)" }
+        $r = Rodar-Vmrun $Vmrun ($base + @("copyFileFromGuestToHost", $vm.Caminho, $vmOut, $localOut))
+        $texto = if ($r.Ok -and (Test-Path $localOut)) { Get-Content $localOut -Raw -Encoding UTF8 } else { "(sem saída: $($r.Saida))" }
+        Rodar-Vmrun $Vmrun ($base + @("deleteFileInGuest", $vm.Caminho, $vmPs1)) | Out-Null
+        Rodar-Vmrun $Vmrun ($base + @("deleteFileInGuest", $vm.Caminho, $vmOut)) | Out-Null
+        return $texto
+    } finally {
+        Remove-Item $localPs1, $localOut -ErrorAction SilentlyContinue
+        $p = $null
+    }
+}
+
+function Escolher-Floresta {
+    Write-Host ""
+    Write-Host "   Em qual floresta?" -ForegroundColor White
+    Write-Host "     [1]  nexus.lab   " -ForegroundColor Cyan -NoNewline; Write-Host "sincroniza para os DOIS tenants (SRV-ADC-Acme e SRV-ADC-Nexus)" -ForegroundColor Gray
+    Write-Host "     [2]  acme.lab    " -ForegroundColor Cyan -NoNewline; Write-Host "sincroniza só para a origem (SRV-ADC-Acme)" -ForegroundColor Gray
+    Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
+    switch (Ler-Opcao "Opção:" @("1", "2")) {
+        "1" { return [pscustomobject]@{ Dominio = "nexus.lab"; Chave = "Nexus"; Sufixo = "NexusAD" } }
+        "2" { return [pscustomobject]@{ Dominio = "acme.lab";  Chave = "Acme";  Sufixo = "AcmeAD" } }
+    }
+}
+
+function Script-GruposAD([string]$Sufixo, [string[]]$Membros, [switch]$SoListar) {
+    $lista = ($Membros | ForEach-Object { "'$_'" }) -join ", "
+    $suf = $Sufixo.ToLower()
+    $criar = if ($SoListar) { "" } else { @"
+`$base = (Get-ADDomain).DistinguishedName
+`$dns  = (Get-ADDomain).DNSRoot
+`$ou   = "CN=Users,`$base"
+`$membros = @($lista)
+`$validos = @()
+foreach (`$m in `$membros) {
+    if (Get-ADUser -Filter "SamAccountName -eq '`$m'") { `$validos += `$m } else { Write-Output "[ !! ] usuário `$m não existe em `${dns}: ignorado" }
+}
+`$m1 = `$validos[0]; `$m2 = `$validos[1]; `$m3 = if (`$validos.Count -ge 3) { `$validos[2] } else { `$validos[1] }
+`$plano = @(
+    @{ Nome = 'LAB-DL-$Sufixo';   Cat = 'Distribution'; Esc = 'Universal'; Mail = "lab-dl-$suf@`$dns";   Membros = @(`$m1, `$m2) },
+    @{ Nome = 'LAB-MESG-$Sufixo'; Cat = 'Security';     Esc = 'Universal'; Mail = "lab-mesg-$suf@`$dns"; Membros = @(`$m2, `$m3) },
+    @{ Nome = 'LAB-SG-$Sufixo';   Cat = 'Security';     Esc = 'Global';    Mail = `$null;                 Membros = @(`$m1, `$m3) }
+)
+foreach (`$g in `$plano) {
+    if (-not (Get-ADGroup -Filter "Name -eq '`$(`$g.Nome)'")) {
+        `$extra = @{}
+        if (`$g.Mail) { `$extra = @{ mail = `$g.Mail; proxyAddresses = "SMTP:`$(`$g.Mail)" } }
+        if (`$extra.Count) { New-ADGroup -Name `$g.Nome -GroupCategory `$g.Cat -GroupScope `$g.Esc -Path `$ou -OtherAttributes `$extra }
+        else { New-ADGroup -Name `$g.Nome -GroupCategory `$g.Cat -GroupScope `$g.Esc -Path `$ou }
+        Write-Output "[ OK ] `$(`$g.Nome) criado"
+    } else { Write-Output "[ .. ] `$(`$g.Nome) já existe" }
+    `$m = @(`$g.Membros | Where-Object { `$_ } | Select-Object -Unique)
+    if (`$m.Count) { Add-ADGroupMember -Identity `$g.Nome -Members `$m }
+}
+Write-Output ""
+"@ }
+    return $criar + @"
+Get-ADGroup -Filter "Name -like 'LAB-*'" -Properties mail, proxyAddresses, member, whenCreated |
+    Sort-Object Name |
+    Select-Object Name, GroupCategory, GroupScope, mail,
+        @{n='proxyAddresses'; e={ `$_.proxyAddresses -join '; ' }},
+        @{n='Membros'; e={ (`$_.member | ForEach-Object { (`$_ -split ',')[0] -replace 'CN=' }) -join ', ' }},
+        @{n='Criado'; e={ `$_.whenCreated.ToString('dd/MM HH:mm') }} | Format-List
+"@
+}
+
+function Invoke-GruposAD {
+    Titulo "GRUPOS DE TESTE NO AD" "lista, grupo de segurança com e-mail e grupo de segurança, criados no AD pelo host"
+    $vmrun = Achar-Vmrun
+    $f = Escolher-Floresta
+    $dc = VM-Do $vmrun 1 $f.Chave
+    $dc | Add-Member -NotePropertyName Floresta -NotePropertyValue $f.Dominio -Force
+    Campo "DC" ("{0}  ({1})" -f $dc.Nome, (IP-VM $vmrun $dc))
+    Write-Host ""
+    Write-Host "     [1]  Criar ou completar os grupos   " -ForegroundColor Cyan -NoNewline; Write-Host ("LAB-DL-{0}, LAB-MESG-{0} e LAB-SG-{0}" -f $f.Sufixo) -ForegroundColor Gray
+    Write-Host "     [2]  Só ver os grupos LAB-*" -ForegroundColor Cyan
+    Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
+    $op = Ler-Opcao "Opção:" @("1", "2")
+    $cred = Credencial-Floresta $f.Dominio
+    if ($op -eq "2") {
+        $saida = Rodar-NaVM $vmrun $dc $cred (Script-GruposAD $f.Sufixo @() -SoListar) "listar os grupos LAB-*"
+    } else {
+        $padrao = if ($f.Chave -eq "Nexus") { $script:Membros -join "," } else { "" }
+        $r = Pergunta ("Membros, pelo SamAccountName (Enter = {0}):" -f $(if ($padrao) { $padrao } else { "obrigatório na acme.lab" }))
+        $membros = if ($r) { @($r -split '\s*,\s*' | Where-Object { $_ }) } else { @($padrao -split ',' | Where-Object { $_ }) }
+        if ($membros.Count -lt 2) { Encerrar "São precisos pelo menos 2 membros." }
+        Etapa "Plano"
+        Campo "Onde" "CN=Users de $($f.Dominio) (no escopo do Entra Connect)"
+        Campo "Lista" ("LAB-DL-{0}  · distribuição, universal, mail lab-dl-{1}@{2}" -f $f.Sufixo, $f.Sufixo.ToLower(), $f.Dominio)
+        Campo "Grupo com e-mail" ("LAB-MESG-{0} · segurança, universal, mail lab-mesg-{1}@{2}" -f $f.Sufixo, $f.Sufixo.ToLower(), $f.Dominio)
+        Campo "Grupo de segurança" ("LAB-SG-{0}  · segurança, global, sem e-mail" -f $f.Sufixo)
+        Campo "Membros" ($membros -join ", ")
+        if (-not (Confirmar "Criar ou completar?")) { Encerrar "Cancelado antes de qualquer mudança." }
+        $saida = Rodar-NaVM $vmrun $dc $cred (Script-GruposAD $f.Sufixo $membros) "criar os grupos de teste"
+    }
+    if ($saida) {
+        Etapa "Saída do $($dc.Nome)"
+        Write-Host $saida -ForegroundColor Gray
+    }
+    Info "o Entra Connect leva os grupos na próxima sincronização (a cada 30 min), ou agora pela opção [15]."
+}
+
+function Invoke-SincronizarADC {
+    Titulo "SINCRONIZAR O ENTRA CONNECT" "ciclo Delta nos servidores do Entra Connect, pelo host"
+    $vmrun = Achar-Vmrun
+    $adcs = @(Listar-VMs $vmrun | Where-Object Ordem -eq 2)
+    if (-not $adcs.Count) { Encerrar "Não achei VMs do Entra Connect (nome com ADC) na biblioteca." }
+    Write-Host ""
+    $i = 1
+    foreach ($a in $adcs) { Write-Host ("     [{0}]  {1,-20} {2}" -f $i, $a.Nome, $a.Estado) -ForegroundColor Cyan; $i++ }
+    Write-Host ("     [{0}]  Todos" -f $i) -ForegroundColor Cyan
+    Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
+    $op = Ler-Opcao "Opção:" @(1..$i | ForEach-Object { "$_" })
+    $alvos = if ([int]$op -eq $i) { $adcs } else { @($adcs[[int]$op - 1]) }
+    $codigo = @'
+Import-Module ADSync -ErrorAction Stop
+$sch = Get-ADSyncScheduler
+if ($sch.SyncCycleInProgress) { Write-Output "[ .. ] já havia um ciclo rodando; vou esperar ele terminar." }
+else { Start-ADSyncSyncCycle -PolicyType Delta | Out-Null; Write-Output "[ OK ] ciclo Delta iniciado" }
+Start-Sleep -Seconds 10
+$fim = (Get-Date).AddMinutes(5)
+while ((Get-ADSyncScheduler).SyncCycleInProgress -and (Get-Date) -lt $fim) { Start-Sleep -Seconds 10 }
+if ((Get-ADSyncScheduler).SyncCycleInProgress) { Write-Output "[ !! ] o ciclo passou de 5 min e ainda está rodando" }
+else { Write-Output "[ OK ] ciclo terminado" }
+$sch = Get-ADSyncScheduler
+Write-Output ("Agendador ligado: {0} · próximo ciclo: {1}" -f $sch.SyncCycleEnabled, $sch.NextSyncCycleStartTimeInUTC.ToLocalTime().ToString('dd/MM HH:mm'))
+Write-Output ""
+if (Get-Command Get-ADSyncRunProfileResult -ErrorAction SilentlyContinue) {
+    Get-ADSyncRunProfileResult -NumberRequested 8 |
+        Select-Object @{n='Início'; e={ $_.StartDate.ToLocalTime().ToString('HH:mm:ss') }}, ConnectorName, RunProfileName, Result |
+        Format-Table -AutoSize
+}
+'@
+    foreach ($a in $alvos) {
+        if ($a.Estado -ne "Ligada") { Aviso "$($a.Nome) está desligada: pulei."; continue }
+        $dom = if ($a.Nome -match 'Acme') { "acme.lab" } else { "nexus.lab" }
+        $a | Add-Member -NotePropertyName Floresta -NotePropertyValue $dom -Force
+        $cred = Credencial-Floresta $dom
+        $saida = Rodar-NaVM $vmrun $a $cred $codigo "ciclo Delta do Entra Connect"
+        if ($saida) { Etapa "Saída do $($a.Nome)"; Write-Host $saida -ForegroundColor Gray }
+    }
+    Info "Result 'success' em todos os conectores é o esperado. 'completed-export-errors' ou 'stopped-*' merecem olhar no Synchronization Service."
+}
+
+# ##################################################################################
 #  KIT DE VALIDAÇÃO
 #  Cria conteúdo conhecido nas contas de teste da origem (e-mails, pasta, anexo,
 #  reunião, contato e OneDrive) e valida a migração em 6 camadas, com relatório HTML.
@@ -3890,6 +4088,8 @@ $acoes = [ordered]@{
     "10" = @{ Secao = "SENHAS";             Rotulo = "AD local";                    Desc = "rodar no controlador de domínio";                          Acao = { Invoke-SenhasAD } }
     "11" = @{ Secao = "VALIDAR A MIGRAÇÃO"; Rotulo = "Kit de validação";            Desc = "conteúdo conhecido, OneDrive e relatório HTML";            Acao = { Invoke-KitValidacao -Tenant $script:Origem -TenantDestino $script:Destino -Simular:$script:Simular } }
     "13" = @{ Secao = "LAB (VMWARE)";       Rotulo = "VMs do lab";                  Desc = "ligar, reiniciar e desligar na ordem certa";               Acao = { Invoke-VMs } }
+    "14" = @{ Secao = "AD PELO HOST";       Rotulo = "Grupos de teste no AD";       Desc = "cria e lista grupos LAB-* no DC, de dentro da VM";        Acao = { Invoke-GruposAD } }
+    "15" = @{ Secao = "AD PELO HOST";       Rotulo = "Sincronizar Entra Connect";   Desc = "ciclo Delta nos SRV-ADC e resultado dos conectores";      Acao = { Invoke-SincronizarADC } }
 }
 
 function Mostrar-Menu {
