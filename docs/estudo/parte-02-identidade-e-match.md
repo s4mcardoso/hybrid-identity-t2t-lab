@@ -31,7 +31,29 @@ O Entra Connect liga cada objeto do AD a um objeto na nuvem, e essa ligação te
 | `ms-DS-ConsistencyGuid` (padrão atual) | Na primeira sincronização, se estiver vazio, o Entra Connect copia nele o `objectGUID` e passa a usar esse valor | Nenhum: dá para copiar para outra floresta |
 | `objectGUID` (instalações antigas) | Usa o ID interno do AD direto | Muda se o objeto for recriado ou movido para outra floresta, e a ligação quebra |
 
-O `ms-DS-ConsistencyGuid` poder ser copiado é o que permite levar um usuário da `acme.lab` para a `nexus.lab` sem perder a ligação com a nuvem (Parte 3).
+**Quem preenche o quê:**
+
+| Atributo | Quem preenche | Quando |
+|---|---|---|
+| `objectGUID` | O próprio AD | Na criação do objeto. Nunca muda e ninguém consegue alterar |
+| `ms-DS-ConsistencyGuid` | O Entra Connect (ou uma ferramenta de migração) | Nasce vazio e é preenchido depois |
+
+Na primeira sincronização de um objeto:
+- **atributo vazio:** o Entra Connect copia o `objectGUID` para o `ms-DS-ConsistencyGuid`, grava de volta no AD (a conta do conector precisa de permissão de escrita nele) e passa a usar esse valor;
+- **atributo já preenchido:** ele usa o valor que está lá, sem mexer.
+
+A diferença que importa: o `objectGUID` é travado; o `ms-DS-ConsistencyGuid` é gravável e pode ser copiado de um objeto para outro. Completando a analogia: o `objectGUID` é o número gravado no motor; o `ms-DS-ConsistencyGuid` é o chassi no documento. Se o carro trocar de motor, o documento continua com o chassi antigo e o Detran segue reconhecendo o carro.
+
+Para ver os dois (no lab, também no Attribute Editor, print `01-attribute-editor`):
+
+```powershell
+Get-ADUser joao -Properties objectGUID, 'mS-DS-ConsistencyGuid' |
+  Select-Object objectGUID, 'mS-DS-ConsistencyGuid'
+```
+
+Na nuvem, o `immutableId` é esse mesmo valor em texto (Base64).
+
+O `ms-DS-ConsistencyGuid` poder ser copiado é o que permite levar um usuário da `acme.lab` para a `nexus.lab` sem perder a ligação com a nuvem (Parte 3): o objeto novo na `nexus.lab` tem outro `objectGUID`, mas, se a ferramenta copiar o `ms-DS-ConsistencyGuid` do objeto antigo, o Entra Connect encontra o atributo já preenchido e liga o objeto novo à mesma conta da nuvem, sem duplicar.
 
 **Por que é igual nos dois tenants no lab:** o `SRV-ADC-Acme` (Tenant Origem) e o `SRV-ADC-Nexus` (Tenant B) leem **o mesmo objeto** na `nexus.lab` e usam o mesmo atributo como âncora. O valor está gravado uma vez só no AD, então os dois mandam o mesmo.
 
@@ -186,3 +208,5 @@ Por fim, provar: as duas caixas conferidas pelo kit de validação e um relatór
 11. Você achou o erro às 7h, antes dos usuários entrarem. O que muda na sua reação?
 12. O que é a âncora do Entra Connect? Por que o `ms-DS-ConsistencyGuid` é melhor que o `objectGUID`?
 13. Se cada Entra Connect usasse uma âncora diferente, a sincronização quebraria? O que quebraria?
+14. Quem preenche o `objectGUID` e quem preenche o `ms-DS-ConsistencyGuid`? O que o Entra Connect faz se o segundo já estiver preenchido?
+15. A conta do João foi criada duas vezes, uma em cada AD. O `immutableId` seria igual? E se ela tivesse sido migrada de um AD para o outro?
