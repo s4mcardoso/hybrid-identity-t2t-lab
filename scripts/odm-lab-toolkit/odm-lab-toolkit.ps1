@@ -2334,7 +2334,11 @@ function Rodar-NaVM([string]$Vmrun, $vm, $Cred, [string]$Script, [string]$Descri
     $localOut = Join-Path $env:TEMP "lab-$id.txt"
     $vmPs1 = "C:\Windows\Temp\lab-$id.ps1"
     $vmOut = "C:\Windows\Temp\lab-$id.txt"
-    $corpo = "`$ErrorActionPreference = 'Continue'`r`n& {`r`n$Script`r`n} *>&1 | Out-File -FilePath '$vmOut' -Encoding utf8 -Width 220"
+    # try/catch: um erro fatal dentro do script (ex.: -ErrorAction Stop) para tudo antes de a mensagem chegar ao arquivo
+    $corpo = "`$ErrorActionPreference = 'Continue'`r`ntry {`r`n& {`r`n$Script`r`n} *>&1 | Out-File -FilePath '$vmOut' -Encoding utf8 -Width 220`r`n} catch {`r`n" +
+             "('[ XX ] ' + `$_.Exception.Message) | Out-File -FilePath '$vmOut' -Encoding utf8 -Width 220 -Append`r`n" +
+             "('       em: ' + `$_.InvocationInfo.Line.Trim()) | Out-File -FilePath '$vmOut' -Encoding utf8 -Width 220 -Append`r`n" +
+             "exit 1`r`n}"
     [IO.File]::WriteAllText($localPs1, $corpo, (New-Object System.Text.UTF8Encoding($true)))
     $u = $Cred.UserName
     $p = $Cred.GetNetworkCredential().Password
@@ -2355,6 +2359,7 @@ function Rodar-NaVM([string]$Vmrun, $vm, $Cred, [string]$Script, [string]$Descri
         $r = Rodar-Vmrun $Vmrun ($base + @("copyFileFromGuestToHost", $vm.Caminho, $vmOut, $localOut))
         if ($r.Ok -and (Test-Path $localOut)) {
             $texto = Get-Content $localOut -Raw -Encoding UTF8
+            if (-not "$texto".Trim()) { $texto = "(a VM devolveu a saída vazia)" }
             if (-not $exec.Ok) { Aviso "o script terminou com erro na VM: $($exec.Saida)" }
         } else {
             Falha "o script não gerou saída na VM."
@@ -2476,7 +2481,15 @@ function Invoke-SincronizarADC {
     $op = Ler-Opcao "Opção:" @(1..$i | ForEach-Object { "$_" })
     $alvos = if ([int]$op -eq $i) { $adcs } else { @($adcs[[int]$op - 1]) }
     $codigo = @'
-Import-Module ADSync -ErrorAction Stop
+# o PowerShell aberto pelo VMware Tools pode não achar o módulo pelo nome: tenta pela pasta do Entra Connect
+try { Import-Module ADSync -ErrorAction Stop }
+catch {
+    $psd1 = Join-Path $env:ProgramFiles "Microsoft Azure AD Sync\Bin\ADSync\ADSync.psd1"
+    if (-not (Test-Path $psd1)) { throw "módulo ADSync não encontrado (nem pelo nome, nem em $psd1)" }
+    Import-Module $psd1 -ErrorAction Stop
+    Write-Output "[ .. ] módulo ADSync carregado pela pasta do Entra Connect"
+}
+Write-Output ("[ .. ] rodando como {0}" -f [Security.Principal.WindowsIdentity]::GetCurrent().Name)
 $sch = Get-ADSyncScheduler
 if ($sch.SyncCycleInProgress) { Write-Output "[ .. ] já havia um ciclo rodando; vou esperar ele terminar." }
 else { Start-ADSyncSyncCycle -PolicyType Delta | Out-Null; Write-Output "[ OK ] ciclo Delta iniciado" }
