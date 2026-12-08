@@ -6,6 +6,10 @@ Guias de consulta do laboratório de migração tenant-to-tenant. Cada guia expl
 
 [**Guia geral: como funciona uma migração tenant-to-tenant**](00-guia-geral-migracao-t2t.md): o que muda de lugar, a ordem dos produtos da Quest, as fases do projeto (pré-carga, deltas, corte, hypercare), big bang x ondas e um glossário.
 
+## Estudo
+
+[**Anotações de estudo**](estudo/): o lab explicado parte por parte, com analogias, erros de cliente real e perguntas para revisar.
+
 ## Guias por produto
 
 Na ordem em que entram no projeto:
@@ -24,6 +28,7 @@ docs/
 ├── directory-sync/                 ambientes, template e workflow (SID History)
 ├── odm-m365/                       um guia por módulo, com visão geral no README
 ├── odm-ad/                         estações e ReACL (planejado)
+├── estudo/                         anotações de revisão, uma parte por vez
 └── img/                            prints de todos os guias
 ```
 
