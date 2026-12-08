@@ -2660,9 +2660,10 @@ function Gravar-X500GruposAD([string]$Vmrun, $dc, $f) {
     $null = Conectar-ExchangeTenant $script:Origem
     $grupos = @()
     try {
-        $grupos = @(Get-DistributionGroup -Filter "Name -like 'LAB-*-$($f.Sufixo)'" -ResultSize Unlimited -ErrorAction SilentlyContinue |
-            Where-Object IsDirSynced |
-            ForEach-Object { [pscustomobject]@{ Nome = $_.Name; X500 = "X500:$($_.LegacyExchangeDN)" } })
+        # grupo sincronizado pode ter o Name trocado pelo ID do Entra: filtra e usa o DisplayName, que é o nome do AD
+        $grupos = @(Get-DistributionGroup -Filter "Name -like 'LAB-*-$($f.Sufixo)' -or DisplayName -like 'LAB-*-$($f.Sufixo)'" -ResultSize Unlimited -ErrorAction SilentlyContinue |
+            Where-Object IsDirSynced | Sort-Object Guid -Unique |
+            ForEach-Object { [pscustomobject]@{ Nome = $_.DisplayName; X500 = "X500:$($_.LegacyExchangeDN)" } })
     } finally {
         Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
     }
