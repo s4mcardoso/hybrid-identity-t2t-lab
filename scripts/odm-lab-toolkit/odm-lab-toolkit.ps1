@@ -1802,7 +1802,10 @@ function Invoke-ObjetosExchange {
                 Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
             }
         }
-        if ($porTenant.Count -eq 2) { Comparar-ObjetosLab $porTenant[$script:Origem] $porTenant[$script:Destino] }
+        if ($porTenant.Count -eq 2) {
+            Comparar-ObjetosLab $porTenant[$script:Origem] $porTenant[$script:Destino]
+            if (@($script:X500Faltando).Count) { Corrigir-X500Destino @($script:X500Faltando) }
+        }
         Info "grupo de segurança sem e-mail (ex.: LAB-SG-*) não aparece: o Exchange só lista o que tem e-mail."
         return
     }
@@ -1954,6 +1957,8 @@ function Coletar-ObjetosLab([string]$Referencia) {
         [pscustomobject]@{
             Nome        = $x.DisplayName
             Tipo        = Tipo-Curto $tipo
+            TipoExo     = $tipo
+            Id          = $x.Guid.ToString()
             IsDirSynced = [bool]$x.IsDirSynced
             Origem      = if ($x.IsDirSynced) { "AD" } else { "Nuvem" }
             Email       = [string]$x.PrimarySmtpAddress
@@ -1964,6 +1969,32 @@ function Coletar-ObjetosLab([string]$Referencia) {
             SendAs      = $sa
         }
     }
+}
+
+# grava no destino o X500 que falta em objetos de NUVEM (os do AD só pelo Entra Connect)
+function Corrigir-X500Destino($Faltando) {
+    Etapa "Corrigir o X500 que falta"
+    Info "objetos de nuvem no destino aceitam o X500 por comando. É a correção padrão quando a ferramenta não grava."
+    foreach ($f in $Faltando) { Write-Host ("   {0,-26} {1}" -f $f.Nome, (Cortar $f.X500 90)) -ForegroundColor Gray }
+    if (-not (Confirmar ("Gravar o X500 nos {0} objeto(s) do DESTINO?" -f @($Faltando).Count))) { Info "nada foi alterado."; return }
+    $null = Conectar-ExchangeTenant $script:Destino
+    try {
+        foreach ($f in $Faltando) {
+            Mudar "gravaria $($f.X500) em $($f.Nome)" {
+                if ($f.TipoExo -like "*Mailbox") {
+                    Set-Mailbox -Identity $f.Id -EmailAddresses @{ Add = $f.X500 } -ErrorAction Stop
+                } else {
+                    Set-DistributionGroup -Identity $f.Id -EmailAddresses @{ Add = $f.X500 } -BypassSecurityGroupManagerCheck -ErrorAction Stop
+                }
+                Ok "$($f.Nome): X500 gravado"
+            } | Out-Null
+        }
+    } catch {
+        Falha "não consegui gravar: $($_.Exception.Message)"
+    } finally {
+        Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+    }
+    Info "rode a conferência de novo para ver as linhas do X500 ficarem verdes."
 }
 
 # tabela de um tenant: e-mail sem o domínio do tenant (o domínio vai no título)
@@ -2000,6 +2031,7 @@ function Comparar-ObjetosLab($Origem, $Destino) {
     Write-Host ""
     Write-Host "   Origem e Destino: Nuvem = criado no Microsoft 365 · AD = sincronizado · — = não existe" -ForegroundColor DarkGray
 
+    $script:X500Faltando = @()
     # o que existe nos dois: chegou certo?
     $comuns = @($nomes | Where-Object { $n = $_; @($Origem | Where-Object Nome -eq $n).Count -and @($Destino | Where-Object Nome -eq $n).Count })
     if (-not $comuns.Count) { return }
@@ -2023,7 +2055,13 @@ function Comparar-ObjetosLab($Origem, $Destino) {
         if ($o.LegDN) {
             if (@($d.X500) -contains $o.LegDN) { Write-Host "      [ OK ] X500        o endereço antigo da origem está no destino" -ForegroundColor Green }
             elseif ($d.Origem -eq "AD") { Write-Host "      [ !! ] X500        falta no destino. Objeto do AD: o X500 tem que vir pelo Entra Connect (o ODM é recusado)" -ForegroundColor Yellow }
-            else { Write-Host "      [ XX ] X500        falta no destino: respostas a e-mails antigos para este endereço vão voltar (IMCEAEX)" -ForegroundColor Red }
+            else {
+                Write-Host "      [ XX ] X500        falta no destino: respostas a e-mails antigos para este endereço vão voltar (IMCEAEX)" -ForegroundColor Red
+                $cn = ($o.LegDN -split "cn=")[-1]
+                Write-Host ("             origem: LegacyExchangeDN ...cn={0} · X500 que a origem já tinha: {1}" -f $cn, @($o.X500).Count) -ForegroundColor DarkGray
+                Write-Host ("             destino: X500 que tem hoje: {0}" -f @($d.X500).Count) -ForegroundColor DarkGray
+                $script:X500Faltando += [pscustomobject]@{ Nome = $n; Id = $d.Id; TipoExo = $d.TipoExo; X500 = "X500:$($o.LegDN)" }
+            }
         }
     }
     Write-Host ""
