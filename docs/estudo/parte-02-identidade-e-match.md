@@ -18,6 +18,37 @@ Antes de mover qualquer dado, a ferramenta precisa saber: **"o João da origem �
 | `employeeId` | Matrícula do RH | Bom | Só se o RH mantém nos dois lados. Grupo não tem |
 | `displayName` | Nome | O mais fraco | Repete e muda |
 
+## A âncora (source anchor)
+
+O Entra Connect liga cada objeto do AD a um objeto na nuvem, e essa ligação tem que durar mesmo se a pessoa trocar de nome, e-mail, UPN ou OU. Para isso ele usa um atributo que nunca muda: a **âncora**. Na nuvem, o valor dela aparece como `immutableId`.
+
+**Analogia: placa x chassi.** A placa do carro pode mudar; o chassi é gravado na fábrica e nunca muda. Nome, e-mail e UPN são a placa. A âncora é o chassi.
+
+**Qual atributo é a âncora** (escolhido na instalação de cada Entra Connect, e difícil de trocar depois):
+
+| Âncora | Como funciona | Problema |
+|---|---|---|
+| `ms-DS-ConsistencyGuid` (padrão atual) | Na primeira sincronização, se estiver vazio, o Entra Connect copia nele o `objectGUID` e passa a usar esse valor | Nenhum: dá para copiar para outra floresta |
+| `objectGUID` (instalações antigas) | Usa o ID interno do AD direto | Muda se o objeto for recriado ou movido para outra floresta, e a ligação quebra |
+
+O `ms-DS-ConsistencyGuid` poder ser copiado é o que permite levar um usuário da `acme.lab` para a `nexus.lab` sem perder a ligação com a nuvem (Parte 3).
+
+**Por que é igual nos dois tenants no lab:** o `SRV-ADC-Acme` (Tenant Origem) e o `SRV-ADC-Nexus` (Tenant B) leem **o mesmo objeto** na `nexus.lab` e usam o mesmo atributo como âncora. O valor está gravado uma vez só no AD, então os dois mandam o mesmo.
+
+> **Para guardar:** um objeto no AD, dois servidores lendo, mesma âncora nos dois tenants.
+
+### E se cada Entra Connect usasse uma âncora diferente?
+
+Exemplo: o `SRV-ADC-Acme` com `ms-DS-ConsistencyGuid` e o `SRV-ADC-Nexus` instalado com `employeeID`.
+
+- A sincronização funcionaria normal: cada servidor só precisa ser coerente consigo mesmo.
+- O `immutableId` do mesmo usuário seria diferente nos dois tenants.
+- O Match por `immutableId` no ODM não casaria ninguém, e seria preciso casar por `mail`, `employeeId` ou arquivo.
+
+A âncora não importa para cada tenant sozinho; importa **para a migração**. Por isso, num projeto, uma das primeiras conferências é qual âncora cada Entra Connect usa.
+
+> **Para guardar:** âncora igual nos dois lados dá o Match mais seguro; âncora diferente obriga a casar por outro caminho.
+
 ## Ligando ao lab
 
 - O `immutableId` na nuvem (`onPremisesImmutableId`) vem do `ms-DS-ConsistencyGuid` do AD. Como o mesmo usuário da `nexus.lab` vai para os dois tenants, ele tem **o mesmo `immutableId` nos dois lados** (print `07-immutableid-lado-a-lado`).
@@ -151,3 +182,5 @@ Por fim, provar: as duas caixas conferidas pelo kit de validação e um relatór
 9. Como se desfaz um Match errado no ODM, e como se casa de novo?
 10. O ODM migrou conteúdo para a caixa errada. Por que ele não resolve sozinho, e quem limpa?
 11. Você achou o erro às 7h, antes dos usuários entrarem. O que muda na sua reação?
+12. O que é a âncora do Entra Connect? Por que o `ms-DS-ConsistencyGuid` é melhor que o `objectGUID`?
+13. Se cada Entra Connect usasse uma âncora diferente, a sincronização quebraria? O que quebraria?
