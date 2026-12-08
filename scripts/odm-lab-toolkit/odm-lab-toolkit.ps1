@@ -2661,8 +2661,9 @@ function Gravar-X500GruposAD([string]$Vmrun, $dc, $f) {
     $grupos = @()
     try {
         # grupo sincronizado pode ter o Name trocado pelo ID do Entra: filtra e usa o DisplayName, que é o nome do AD
-        $grupos = @(Get-DistributionGroup -Filter "Name -like 'LAB-*-$($f.Sufixo)' -or DisplayName -like 'LAB-*-$($f.Sufixo)'" -ResultSize Unlimited -ErrorAction SilentlyContinue |
-            Where-Object IsDirSynced | Sort-Object Guid -Unique |
+        # o filtro OPATH do Exchange Online só aceita o curinga no começo ou no fim: busca LAB-* e filtra o sufixo aqui
+        $grupos = @(Get-DistributionGroup -Filter "Name -like 'LAB-*' -or DisplayName -like 'LAB-*'" -ResultSize Unlimited -ErrorAction SilentlyContinue |
+            Where-Object { $_.IsDirSynced -and $_.DisplayName -like "*-$($f.Sufixo)" } | Sort-Object Guid -Unique |
             ForEach-Object { [pscustomobject]@{ Nome = $_.DisplayName; X500 = "X500:$($_.LegacyExchangeDN)" } })
     } finally {
         Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
