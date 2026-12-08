@@ -24,7 +24,7 @@
       VALIDAR A MIGRAÇÃO
         [11] Kit de validação            conteúdo conhecido, OneDrive e relatório HTML
       LAB (VMWARE)
-        [13] VMs do lab                  ligar e desligar as VMs na ordem certa (DCs primeiro)
+        [13] VMs do lab                  ligar, reiniciar e desligar as VMs na ordem certa (DCs primeiro)
 
     Regras que valem para todas as opções:
       - Todo login confere se caiu no tenant certo antes de qualquer mudança.
@@ -1885,9 +1885,10 @@ function Invoke-ObjetosExchange {
 # ##################################################################################
 #  VMs DO LAB (VMWARE WORKSTATION)
 #  Acha as VMs pela biblioteca do Workstation (inventory.vmls), mostra o estado
-#  e liga ou desliga na ordem certa: DCs primeiro, depois Entra Connect,
-#  depois os agentes do ODM e por último o resto. Desligar faz o caminho inverso.
-#  Usa o vmrun, que vem com o VMware Workstation.
+#  e liga, reinicia ou desliga na ordem certa: DCs primeiro na subida, por último
+#  na descida. Liga em segundo plano (nogui) por padrão. Usa o vmrun.
+#  Cuidados que vieram do lab: VM suspensa volta com a hora atrasada (Kerberos),
+#  template não entra em ação em lote, RAM do PC conferida antes de ligar.
 # ##################################################################################
 function Achar-Vmrun {
     $cand = @(
@@ -1901,41 +1902,59 @@ function Achar-Vmrun {
 }
 
 function Papel-VM([string]$Nome) {
-    if ($Nome -match 'DC\d|^DC|-DC') { return [pscustomobject]@{ Ordem = 1; Papel = "Controlador de domínio" } }
+    if ($Nome -match 'template|modelo')  { return [pscustomobject]@{ Ordem = 9; Papel = "Template (fora do lote)" } }
+    if ($Nome -match 'DC\d|^DC|-DC')     { return [pscustomobject]@{ Ordem = 1; Papel = "Controlador de domínio" } }
     if ($Nome -match 'ADC|AADC|Connect') { return [pscustomobject]@{ Ordem = 2; Papel = "Entra Connect Sync" } }
-    if ($Nome -match 'ODM')            { return [pscustomobject]@{ Ordem = 3; Papel = "Agente do Quest ODM" } }
+    if ($Nome -match 'ODM')              { return [pscustomobject]@{ Ordem = 3; Papel = "Agente do Quest ODM" } }
     return [pscustomobject]@{ Ordem = 4; Papel = "Outra" }
 }
 
+function Ler-Vmx([string]$Caminho) {
+    $r = @{ MemMB = 0; Suspensa = $false; Trava = $false }
+    try {
+        foreach ($l in (Get-Content $Caminho -ErrorAction Stop)) {
+            if ($l -match '^memsize\s*=\s*"(\d+)"') { $r.MemMB = [int]$Matches[1] }
+            if ($l -match '^checkpoint\.vmState\s*=\s*"(.+)"') { $r.Suspensa = $true }
+        }
+    } catch { }
+    $pasta = Split-Path $Caminho -Parent
+    $r.Trava = [bool](Get-ChildItem $pasta -Filter "*.lck" -Directory -ErrorAction SilentlyContinue)
+    return $r
+}
+
+function Rodar-Vmrun([string]$Vmrun, [string[]]$Argumentos) {
+    # no Windows PowerShell 5.1, texto no stderr de um .exe vira erro fatal com ErrorActionPreference = Stop
+    $ErrorActionPreference = "Continue"
+    $saida = (& $Vmrun @Argumentos 2>&1 | ForEach-Object { "$_" }) -join " "
+    $ok = ($LASTEXITCODE -eq 0) -and ($saida -notmatch '^\s*Error')
+    return [pscustomobject]@{ Ok = $ok; Saida = $saida.Trim() }
+}
+
 function Listar-VMs([string]$Vmrun) {
+    $ErrorActionPreference = "Continue"
     $vmx = [ordered]@{}
-    # 1. biblioteca do Workstation: vmlistN.config = "C:\...\vm.vmx" e vmlistN.DisplayName = "..."
     $inv = Join-Path $env:APPDATA "VMware\inventory.vmls"
     $nomes = @{}
     if (Test-Path $inv) {
         $linhas = Get-Content $inv -ErrorAction SilentlyContinue
-        foreach ($l in $linhas) {
-            if ($l -match '^(vmlist\d+)\.DisplayName\s*=\s*"(.*)"') { $nomes[$Matches[1]] = $Matches[2] }
-        }
+        foreach ($l in $linhas) { if ($l -match '^(vmlist\d+)\.DisplayName\s*=\s*"(.*)"') { $nomes[$Matches[1]] = $Matches[2] } }
         foreach ($l in $linhas) {
             if ($l -match '^(vmlist\d+)\.config\s*=\s*"(.+\.vmx)"') {
                 $p = $Matches[2]
-                if (Test-Path $p) { $vmx[$p.ToLower()] = @{ Caminho = $p; Nome = $nomes[$Matches[1]] } }
+                if ((Test-Path $p) -and -not $vmx.Contains($p.ToLower())) { $vmx[$p.ToLower()] = @{ Caminho = $p; Nome = $nomes[$Matches[1]] } }
             }
         }
     }
-    # 2. pasta informada antes (guardada em vm-pasta.txt ao lado do toolkit)
     $arqPasta = Join-Path $script:Raiz "vm-pasta.txt"
     if (Test-Path $arqPasta) {
-        $pasta = (Get-Content $arqPasta -TotalCount 1).Trim()
+        $pasta = "$(Get-Content $arqPasta -TotalCount 1)".Trim()
         if ($pasta -and (Test-Path $pasta)) {
             Get-ChildItem $pasta -Recurse -Filter *.vmx -ErrorAction SilentlyContinue |
                 Where-Object { $_.Extension -eq '.vmx' } |
                 ForEach-Object { if (-not $vmx.Contains($_.FullName.ToLower())) { $vmx[$_.FullName.ToLower()] = @{ Caminho = $_.FullName; Nome = $null } } }
         }
     }
-    # 3. as que estão ligadas agora (mesmo se não estiverem na biblioteca)
-    $ligadas = @(& $Vmrun list 2>$null | Select-Object -Skip 1 | Where-Object { $_ -match '\.vmx$' })
+    $ligadas = @(& $Vmrun -T ws list 2>$null | Select-Object -Skip 1 | Where-Object { $_ -match '\.vmx$' })
     foreach ($l in $ligadas) { if (-not $vmx.Contains($l.ToLower())) { $vmx[$l.ToLower()] = @{ Caminho = $l; Nome = $null } } }
     $ligadasLc = @($ligadas | ForEach-Object { $_.ToLower() })
 
@@ -1943,11 +1962,15 @@ function Listar-VMs([string]$Vmrun) {
         $v = $vmx[$k]
         $nome = if ($v.Nome) { $v.Nome } else { [IO.Path]::GetFileNameWithoutExtension($v.Caminho) }
         $pp = Papel-VM $nome
+        $info = Ler-Vmx $v.Caminho
+        $estado = if ($ligadasLc -contains $k) { "Ligada" } elseif ($info.Suspensa) { "Suspensa" } else { "Desligada" }
         [pscustomobject]@{
             Ordem   = $pp.Ordem
             Nome    = $nome
             Papel   = $pp.Papel
-            Estado  = if ($ligadasLc -contains $k) { "Ligada" } else { "Desligada" }
+            Estado  = $estado
+            MemMB   = $info.MemMB
+            Trava   = ($info.Trava -and $estado -ne "Ligada")
             Caminho = $v.Caminho
         }
     }
@@ -1956,66 +1979,134 @@ function Listar-VMs([string]$Vmrun) {
 
 function Mostrar-VMs($vms) {
     Etapa "VMs encontradas"
-    if (-not $vms.Count) { Info "(nenhuma VM encontrada)"; return }
     foreach ($v in $vms) {
-        $cor = if ($v.Estado -eq "Ligada") { "Green" } else { "Gray" }
-        Write-Host ("   {0}  {1,-24} {2,-24} {3}" -f $v.Ordem, $v.Nome, $v.Papel, $v.Estado) -ForegroundColor $cor
+        $cor = switch ($v.Estado) { "Ligada" { "Green" } "Suspensa" { "Yellow" } default { "Gray" } }
+        $ram = if ($v.MemMB) { "{0:N1} GB" -f ($v.MemMB / 1024) } else { "-" }
+        $ordem = if ($v.Ordem -eq 9) { "-" } else { "$($v.Ordem)" }
+        Write-Host ("   {0}  {1,-24} {2,-25} {3,-10} {4,7}" -f $ordem, $v.Nome, $v.Papel, $v.Estado, $ram) -ForegroundColor $cor
     }
+    $susp = @($vms | Where-Object Estado -eq "Suspensa")
+    if ($susp.Count) { Aviso ("suspensa(s): {0}. Ao retomar, a hora volta atrasada: confira com w32tm /query /status e corrija com w32tm /resync antes de usar o AD." -f (($susp.Nome) -join ", ")) }
+    $trv = @($vms | Where-Object Trava)
+    if ($trv.Count) { Aviso ("trava (.lck) de uma execução anterior em: {0}. Se não ligar, feche o VMware e apague a pasta .lck da VM." -f (($trv.Nome) -join ", ")) }
 }
 
-function Esperar-Tools([string]$Vmrun, $vm, [int]$Segundos = 300) {
-    $fim = (Get-Date).AddSeconds($Segundos)
-    while ((Get-Date) -lt $fim) {
-        $st = (& $Vmrun -T ws checkToolsState $vm.Caminho 2>$null) -join ""
-        if ($st -match 'running') { return $true }
+# confere a RAM livre do PC antes de ligar
+function Conferir-Memoria($alvo) {
+    $novas = @($alvo | Where-Object Estado -ne "Ligada")
+    if (-not $novas.Count) { return $true }
+    $precisa = ($novas | Measure-Object MemMB -Sum).Sum
+    try { $livre = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024) } catch { return $true }
+    Campo "RAM das VMs a ligar" ("{0:N1} GB" -f ($precisa / 1024))
+    Campo "RAM livre no PC" ("{0:N1} GB" -f ($livre / 1024))
+    if ($precisa -gt ($livre * 0.9)) {
+        Aviso "a RAM das VMs passa da memória livre do PC: o Windows vai usar disco e tudo fica lento."
+        return (Confirmar "Ligar mesmo assim?")
+    }
+    return $true
+}
+
+function Esperar-Windows([string]$Vmrun, $vm) {
+    $inicio = Get-Date
+    while (((Get-Date) - $inicio).TotalSeconds -lt 300) {
+        $st = (Rodar-Vmrun $Vmrun @("-T", "ws", "checkToolsState", $vm.Caminho)).Saida
+        if ($st -match 'running') { return "ok" }
+        if ($st -match 'unknown' -and ((Get-Date) - $inicio).TotalSeconds -ge 60) { return "semtools" }
         Start-Sleep -Seconds 10
     }
-    return $false
+    return "tempo"
 }
 
 function Ligar-VM([string]$Vmrun, $vm) {
-    if ($vm.Estado -eq "Ligada") { Info "$($vm.Nome) já está ligada"; return }
-    Mudar "ligaria $($vm.Nome)" {
-        $modo = if ($script:VMJanela) { "gui" } else { "nogui" }
-        $saida = (& $Vmrun -T ws start $vm.Caminho $modo 2>&1) -join " "
-        if ($LASTEXITCODE -ne 0) { Falha "$($vm.Nome): $saida" }
-        elseif ($script:VMJanela) { Ok "$($vm.Nome) ligando" }
-        else { Ok "$($vm.Nome) ligando em segundo plano" }
-    } | Out-Null
+    if ($vm.Estado -eq "Ligada") { Info "$($vm.Nome) já estava ligada: pulei"; return $false }
+    $modo = if ($script:VMJanela) { "gui" } else { "nogui" }
+    $acao = if ($vm.Estado -eq "Suspensa") { "retomaria" } else { "ligaria" }
+    $r = Mudar "$acao $($vm.Nome)" { Rodar-Vmrun $Vmrun @("-T", "ws", "start", $vm.Caminho, $modo) }
+    if ($null -eq $r) { return $false }
+    if (-not $r.Ok) {
+        Falha "$($vm.Nome): $($r.Saida)"
+        if ($r.Saida -match 'lock|in use|em uso') { Info "parece trava (.lck): feche o VMware e apague a pasta .lck da VM." }
+        return $false
+    }
+    $onde = if ($script:VMJanela) { "" } else { " em segundo plano" }
+    if ($vm.Estado -eq "Suspensa") { Ok "$($vm.Nome) retomada$onde"; Aviso "$($vm.Nome) voltou de suspensão: confira a hora com w32tm antes de usar o AD." }
+    else { Ok "$($vm.Nome) ligando$onde" }
+    return $true
 }
 
 function Desligar-VM([string]$Vmrun, $vm) {
     if ($vm.Estado -ne "Ligada") { return }
-    Mudar "desligaria $($vm.Nome) pelo Windows (soft)" {
-        $saida = (& $Vmrun -T ws stop $vm.Caminho soft 2>&1) -join " "
-        if ($LASTEXITCODE -ne 0) { Falha "$($vm.Nome): $saida" } else { Ok "$($vm.Nome) desligada" }
-    } | Out-Null
+    $r = Mudar "desligaria $($vm.Nome) pelo Windows" { Rodar-Vmrun $Vmrun @("-T", "ws", "stop", $vm.Caminho, "soft") }
+    if ($null -eq $r) { return }
+    if ($r.Ok) { Ok "$($vm.Nome) desligada"; return }
+    Falha "$($vm.Nome): não desligou pelo Windows ($($r.Saida))"
+    Info "isso acontece quando o VMware Tools não responde. Desligar à força é como tirar da tomada."
+    if (Confirmar "Desligar $($vm.Nome) à força?") {
+        $r2 = Rodar-Vmrun $Vmrun @("-T", "ws", "stop", $vm.Caminho, "hard")
+        if ($r2.Ok) { Ok "$($vm.Nome) desligada à força" } else { Falha "$($vm.Nome): $($r2.Saida)" }
+    }
 }
 
-function Ligar-EmOrdem([string]$Vmrun, $vms, [int]$EsperaDC) {
-    foreach ($ordem in 1..4) {
+function Ligar-EmOrdem([string]$Vmrun, $vms) {
+    if (-not (Conferir-Memoria $vms)) { Info "nada foi ligado."; return }
+    foreach ($ordem in 1, 2, 3, 4, 9) {
         $grupo = @($vms | Where-Object Ordem -eq $ordem)
         if (-not $grupo.Count) { continue }
-        Etapa ("Etapa {0}: {1}" -f $ordem, $grupo[0].Papel)
-        foreach ($vm in $grupo) { Ligar-VM $Vmrun $vm }
-        if ($script:Simular) { continue }
-        $novas = @($grupo | Where-Object Estado -ne "Ligada")
-        if ($ordem -eq 1 -and $novas.Count) {
+        Etapa ("Ligando: {0}" -f $grupo[0].Papel)
+        $novas = @()
+        foreach ($vm in $grupo) { if (Ligar-VM $Vmrun $vm) { $novas += $vm } }
+        if ($script:Simular -or -not $novas.Count) { continue }
+        if ($ordem -eq 1) {
             foreach ($vm in $novas) {
-                Info "esperando o Windows de $($vm.Nome) subir (VMware Tools respondendo, até 5 min)..."
-                if (Esperar-Tools $Vmrun $vm) { Ok "$($vm.Nome) respondendo" } else { Aviso "$($vm.Nome) não respondeu em 5 min; sigo mesmo assim." }
+                Info "esperando o Windows de $($vm.Nome) responder (VMware Tools, até 5 min)..."
+                switch (Esperar-Windows $Vmrun $vm) {
+                    "ok"       { Ok "$($vm.Nome) respondendo" }
+                    "semtools" { Aviso "$($vm.Nome) sem VMware Tools: não dá para saber quando subiu. Espero 90 s."; Start-Sleep -Seconds 90 }
+                    "tempo"    { Aviso "$($vm.Nome) não respondeu em 5 min; sigo mesmo assim." }
+                }
             }
-            Info "mais $EsperaDC s para os serviços do AD (DNS, Netlogon, KDC) ficarem prontos..."
-            Start-Sleep -Seconds $EsperaDC
-        } elseif ($ordem -lt 4 -and $novas.Count) {
+            if (@($vms | Where-Object { $_.Ordem -gt 1 }).Count) {
+                Info "mais 60 s para os serviços do AD (DNS, Netlogon, KDC) ficarem prontos..."
+                Start-Sleep -Seconds 60
+            }
+        } elseif (@($vms | Where-Object { $_.Ordem -gt $ordem }).Count) {
             Info "30 s antes da próxima etapa..."
             Start-Sleep -Seconds 30
         }
     }
 }
 
+# espera as VMs saírem da lista de ligadas (o desligamento pelo Windows pode levar um tempo)
+function Esperar-Desligadas([string]$Vmrun, $vms) {
+    if ($script:Simular) { return }
+    $caminhos = @($vms | ForEach-Object { $_.Caminho.ToLower() })
+    $inicio = Get-Date
+    while (((Get-Date) - $inicio).TotalSeconds -lt 180) {
+        $lig = @((Rodar-Vmrun $Vmrun @("-T", "ws", "list")).Saida -split '\s+(?=[A-Za-z]:\\)' | ForEach-Object { $_.Trim().ToLower() })
+        if (-not @($caminhos | Where-Object { $lig -contains $_ }).Count) { return }
+        Start-Sleep -Seconds 5
+    }
+    Aviso "alguma VM ainda aparece ligada depois de 3 min; vou seguir e ela será pulada ao ligar."
+}
+
+function Desligar-EmOrdem([string]$Vmrun, $vms) {
+    foreach ($ordem in 9, 4, 3, 2, 1) {
+        $grupo = @($vms | Where-Object { $_.Ordem -eq $ordem -and $_.Estado -eq "Ligada" })
+        if (-not $grupo.Count) { continue }
+        Etapa ("Desligando: {0}" -f $grupo[0].Papel)
+        foreach ($vm in $grupo) { Desligar-VM $Vmrun $vm }
+    }
+}
+
+function Escolher-VMs($vms, [string]$Titulo, [switch]$SoLigadas) {
+    $base = if ($SoLigadas) { @($vms | Where-Object Estado -eq "Ligada") } else { @($vms) }
+    if (-not $base.Count) { Info "nenhuma VM para escolher."; return @() }
+    $esc = @(Escolher-Lista ($base | Select-Object Nome, Papel, Estado, Caminho) $Titulo -Varios)
+    return @($base | Where-Object { $esc.Caminho -contains $_.Caminho })
+}
+
 function Invoke-VMs {
-    Titulo "VMs DO LAB" "liga e desliga as VMs do VMware Workstation na ordem certa"
+    Titulo "VMs DO LAB" "liga, reinicia e desliga as VMs do VMware Workstation na ordem certa"
     $vmrun = Achar-Vmrun
     if ($null -eq $script:VMJanela) { $script:VMJanela = $false }
     Campo "vmrun" $vmrun
@@ -2029,55 +2120,68 @@ function Invoke-VMs {
             Set-Content (Join-Path $script:Raiz "vm-pasta.txt") $p -Encoding UTF8
             continue
         }
+        $lote = @($vms | Where-Object Ordem -ne 9)
         Mostrar-VMs $vms
         Write-Host ""
         Info "ordem: 1 DCs · 2 Entra Connect · 3 agentes do ODM · 4 outras. O papel vem do nome da VM."
-        if (-not $script:VMJanela) { Info "VM em segundo plano: para ver a tela, abra a VM na biblioteca do VMware Workstation." }
+        $txtJanela = if ($script:VMJanela) { "com a janela do VMware" } else { "em segundo plano (para ver, abra a VM na biblioteca do VMware)" }
+        Info "modo de ligar: $txtJanela"
         Write-Host ""
-        Write-Host "     [1]  Ligar tudo na ordem do lab     " -ForegroundColor Cyan -NoNewline; Write-Host "DCs primeiro, espera o AD subir, depois o resto" -ForegroundColor Gray
-        Write-Host "     [2]  Ligar só os DCs                " -ForegroundColor Cyan -NoNewline; Write-Host "para trabalhar só no AD" -ForegroundColor Gray
-        Write-Host "     [3]  Escolher quais ligar           " -ForegroundColor Cyan -NoNewline; Write-Host "liga as escolhidas, também na ordem do lab" -ForegroundColor Gray
-        Write-Host "     [4]  Ligar todas de uma vez         " -ForegroundColor Cyan -NoNewline; Write-Host "sem esperar os DCs (mais rápido, pode atrasar logins)" -ForegroundColor Gray
-        Write-Host "     [5]  Desligar tudo na ordem certa   " -ForegroundColor Cyan -NoNewline; Write-Host "membros primeiro, DCs por último" -ForegroundColor Gray
-        Write-Host "     [6]  Atualizar a lista" -ForegroundColor Cyan
-        $txtJanela = if ($script:VMJanela) { "agora: abre a janela do VMware" } else { "agora: segundo plano, sem janela" }
-        Write-Host "     [7]  Trocar o modo de ligar         " -ForegroundColor Cyan -NoNewline; Write-Host $txtJanela -ForegroundColor Gray
-        Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
-        $op = Ler-Opcao "Opção:" @("1", "2", "3", "4", "5", "6", "7")
+        Write-Host "   LIGAR" -ForegroundColor DarkCyan
+        Write-Host "     [1]  Tudo na ordem do lab           " -ForegroundColor Cyan -NoNewline; Write-Host "DCs primeiro, espera o AD subir, depois o resto" -ForegroundColor Gray
+        Write-Host "     [2]  Só os DCs                      " -ForegroundColor Cyan -NoNewline; Write-Host "para trabalhar só no AD" -ForegroundColor Gray
+        Write-Host "     [3]  Escolher quais                 " -ForegroundColor Cyan -NoNewline; Write-Host "as escolhidas, também na ordem do lab" -ForegroundColor Gray
+        Write-Host "     [4]  Todas de uma vez               " -ForegroundColor Cyan -NoNewline; Write-Host "sem esperar os DCs (mais rápido, pode atrasar logins)" -ForegroundColor Gray
+        Write-Host "   REINICIAR" -ForegroundColor DarkCyan
+        Write-Host "     [5]  Tudo na ordem certa            " -ForegroundColor Cyan -NoNewline; Write-Host "desliga membros e DCs, depois liga na ordem do lab" -ForegroundColor Gray
+        Write-Host "     [6]  Escolher quais                 " -ForegroundColor Cyan -NoNewline; Write-Host "só as escolhidas, também na ordem certa" -ForegroundColor Gray
+        Write-Host "   DESLIGAR" -ForegroundColor DarkCyan
+        Write-Host "     [7]  Tudo na ordem certa            " -ForegroundColor Cyan -NoNewline; Write-Host "membros primeiro, DCs por último" -ForegroundColor Gray
+        Write-Host "     [8]  Escolher quais                 " -ForegroundColor Cyan -NoNewline; Write-Host "só as escolhidas, membros antes dos DCs" -ForegroundColor Gray
+        Write-Host ""
+        Write-Host "     [J]  Trocar o modo de ligar   [A]  Atualizar a lista   [0]  Voltar" -ForegroundColor Cyan
+        $op = Ler-Opcao "Opção:" @("1", "2", "3", "4", "5", "6", "7", "8", "J", "A")
         switch ($op) {
-            "1" { Ligar-EmOrdem $vmrun $vms 60 }
-            "2" { Ligar-EmOrdem $vmrun @($vms | Where-Object Ordem -eq 1) 60 }
-            "3" {
-                $esc = @(Escolher-Lista ($vms | Select-Object Nome, Papel, Estado, Caminho) "Escolha as VMs para ligar" -Varios)
-                if (-not $esc.Count) { Info "nenhuma VM escolhida."; break }
-                $sel = @($vms | Where-Object { $esc.Caminho -contains $_.Caminho })
-                Ligar-EmOrdem $vmrun $sel 60
-            }
+            "1" { Ligar-EmOrdem $vmrun $lote }
+            "2" { Ligar-EmOrdem $vmrun @($lote | Where-Object Ordem -eq 1) }
+            "3" { $sel = @(Escolher-VMs $vms "Escolha as VMs para ligar"); if ($sel.Count) { Ligar-EmOrdem $vmrun $sel } }
             "4" {
-                Etapa "Ligando todas"
-                foreach ($vm in $vms) { Ligar-VM $vmrun $vm }
-            }
-            "5" {
-                $lig = @($vms | Where-Object Estado -eq "Ligada")
-                if (-not $lig.Count) { Info "nenhuma VM ligada."; break }
-                if (-not (Confirmar ("Desligar {0} VM(s) pelo Windows?" -f $lig.Count))) { break }
-                foreach ($ordem in 4, 3, 2, 1) {
-                    $grupo = @($lig | Where-Object Ordem -eq $ordem)
-                    if (-not $grupo.Count) { continue }
-                    Etapa ("Desligando: {0}" -f $grupo[0].Papel)
-                    foreach ($vm in $grupo) { Desligar-VM $vmrun $vm }
+                if (Conferir-Memoria $lote) {
+                    Etapa "Ligando todas"
+                    foreach ($vm in $lote) { Ligar-VM $vmrun $vm | Out-Null }
                 }
             }
-            "6" { }
-            "7" {
-                $script:VMJanela = -not $script:VMJanela
-                if ($script:VMJanela) { Ok "as próximas VMs vão ligar com a janela do VMware" }
-                else { Ok "as próximas VMs vão ligar em segundo plano" }
+            "5" {
+                $lig = @($lote | Where-Object Estado -eq "Ligada")
+                if (-not (Confirmar ("Reiniciar o lab? Desliga {0} VM(s) e liga as {1} na ordem." -f $lig.Count, $lote.Count))) { break }
+                Desligar-EmOrdem $vmrun $lote
+                Esperar-Desligadas $vmrun $lig
+                Ligar-EmOrdem $vmrun @(Listar-VMs $vmrun | Where-Object Ordem -ne 9)
             }
-        }
-        if ($op -notin "6", "7") {
-            Write-Host ""
-            Info "estado atualizado:"
+            "6" {
+                $sel = @(Escolher-VMs $vms "Escolha as VMs para reiniciar" -SoLigadas)
+                if (-not $sel.Count) { break }
+                if (@($sel | Where-Object Ordem -eq 1).Count) { Aviso "um DC na lista: enquanto ele reinicia, os servidores do domínio dele perdem o AD por alguns minutos." }
+                if (-not (Confirmar ("Reiniciar {0} VM(s)?" -f $sel.Count))) { break }
+                Desligar-EmOrdem $vmrun $sel
+                Esperar-Desligadas $vmrun $sel
+                $caminhos = @($sel.Caminho)
+                Ligar-EmOrdem $vmrun @(Listar-VMs $vmrun | Where-Object { $caminhos -contains $_.Caminho })
+            }
+            "7" {
+                $lig = @($vms | Where-Object Estado -eq "Ligada")
+                if (-not $lig.Count) { Info "nenhuma VM ligada."; break }
+                if (Confirmar ("Desligar {0} VM(s) pelo Windows?" -f $lig.Count)) { Desligar-EmOrdem $vmrun $lig }
+            }
+            "8" {
+                $sel = @(Escolher-VMs $vms "Escolha as VMs para desligar" -SoLigadas)
+                if ($sel.Count -and (Confirmar ("Desligar {0} VM(s) pelo Windows?" -f $sel.Count))) { Desligar-EmOrdem $vmrun $sel }
+            }
+            "J" {
+                $script:VMJanela = -not $script:VMJanela
+                if ($script:VMJanela) { Ok "as próximas VMs vão ligar com a janela do VMware" } else { Ok "as próximas VMs vão ligar em segundo plano" }
+            }
+            "A" { }
         }
     }
 }
@@ -3675,7 +3779,7 @@ $acoes = [ordered]@{
     "9"  = @{ Secao = "SENHAS";             Rotulo = "Nuvem";                       Desc = "todas as contas de nuvem, com alerta nas críticas";        Acao = { Invoke-SenhasNuvem } }
     "10" = @{ Secao = "SENHAS";             Rotulo = "AD local";                    Desc = "rodar no controlador de domínio";                          Acao = { Invoke-SenhasAD } }
     "11" = @{ Secao = "VALIDAR A MIGRAÇÃO"; Rotulo = "Kit de validação";            Desc = "conteúdo conhecido, OneDrive e relatório HTML";            Acao = { Invoke-KitValidacao -Tenant $script:Origem -TenantDestino $script:Destino -Simular:$script:Simular } }
-    "13" = @{ Secao = "LAB (VMWARE)";       Rotulo = "VMs do lab";                  Desc = "ligar e desligar na ordem certa (DCs primeiro)";           Acao = { Invoke-VMs } }
+    "13" = @{ Secao = "LAB (VMWARE)";       Rotulo = "VMs do lab";                  Desc = "ligar, reiniciar e desligar na ordem certa";               Acao = { Invoke-VMs } }
 }
 
 function Mostrar-Menu {
