@@ -2350,10 +2350,20 @@ function Rodar-NaVM([string]$Vmrun, $vm, $Cred, [string]$Script, [string]$Descri
             Encerrar "Não consegui copiar o script para $($vm.Nome): $($r.Saida)"
         }
         $ps = "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
-        $r = Rodar-Vmrun $Vmrun ($base + @("runProgramInGuest", $vm.Caminho, $ps, "-NoProfile -ExecutionPolicy Bypass -File $vmPs1"))
-        if (-not $r.Ok -and $r.Saida -notmatch 'non-zero exit code') { Aviso "o vmrun reclamou: $($r.Saida)" }
+        # cada parâmetro do PowerShell vai separado: se for um texto só, a VM recebe um parâmetro inválido e não roda nada
+        $exec = Rodar-Vmrun $Vmrun ($base + @("runProgramInGuest", $vm.Caminho, $ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", $vmPs1))
         $r = Rodar-Vmrun $Vmrun ($base + @("copyFileFromGuestToHost", $vm.Caminho, $vmOut, $localOut))
-        $texto = if ($r.Ok -and (Test-Path $localOut)) { Get-Content $localOut -Raw -Encoding UTF8 } else { "(sem saída: $($r.Saida))" }
+        if ($r.Ok -and (Test-Path $localOut)) {
+            $texto = Get-Content $localOut -Raw -Encoding UTF8
+            if (-not $exec.Ok) { Aviso "o script terminou com erro na VM: $($exec.Saida)" }
+        } else {
+            Falha "o script não gerou saída na VM."
+            Campo "Execução" $(if ($exec.Saida) { $exec.Saida } else { "(o vmrun não respondeu nada)" })
+            Campo "Cópia da saída" $r.Saida
+            Info "se a execução falou de login ou senha, a credencial não serve para rodar programas na VM."
+            Info "teste à mão, no seu PC: vmrun -T ws -gu NEXUS\Administrator -gp <senha> runProgramInGuest <vmx> C:\Windows\System32\cmd.exe /c whoami"
+            $texto = $null
+        }
         Rodar-Vmrun $Vmrun ($base + @("deleteFileInGuest", $vm.Caminho, $vmPs1)) | Out-Null
         Rodar-Vmrun $Vmrun ($base + @("deleteFileInGuest", $vm.Caminho, $vmOut)) | Out-Null
         return $texto
