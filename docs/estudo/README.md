@@ -6,7 +6,7 @@ Anotações de revisão das sessões de estudo, uma parte por vez. Cada arquivo 
 |---|---|---|
 | [1](parte-01-cenario-e-desenho.md) | O cenário e o desenho do lab | ✅ Estudada |
 | [2](parte-02-identidade-e-match.md) | Identidade: como origem e destino reconhecem a mesma pessoa | ✅ Estudada |
-| 3 | Nuvem x AD: os três caminhos de um objeto até o destino | ⬜ |
+| [3](parte-03-nuvem-x-ad.md) | Nuvem x AD: os três caminhos de um objeto até o destino | 🟧 Em estudo |
 | 4 | Grupos de e-mail no AD sem o esquema do Exchange | ⬜ |
 | 5 | X500 e LegacyExchangeDN | ⬜ |
 | 6 | As fases de uma migração de e-mail | ⬜ |
