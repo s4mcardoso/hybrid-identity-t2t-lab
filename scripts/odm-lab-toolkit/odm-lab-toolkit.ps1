@@ -1931,6 +1931,14 @@ function Coletar-ObjetosLab([string]$Referencia) {
     foreach ($x in ($lista | Sort-Object DisplayName)) {
         $tipo = [string]$x.RecipientTypeDetails
         $membros = $null; $fa = $null; $sa = $null
+        # o Get-Recipient não traz o LegacyExchangeDN: busca pelo comando de cada tipo
+        $id = $x.Guid.ToString()
+        $leg = switch -Wildcard ($tipo) {
+            "*Mailbox"     { (Get-Mailbox -Identity $id -ErrorAction SilentlyContinue).LegacyExchangeDN }
+            "Mail*Group"   { (Get-DistributionGroup -Identity $id -ErrorAction SilentlyContinue).LegacyExchangeDN }
+            "MailContact"  { (Get-MailContact -Identity $id -ErrorAction SilentlyContinue).LegacyExchangeDN }
+            default        { $null }
+        }
         if ($tipo -in "MailUniversalDistributionGroup", "MailUniversalSecurityGroup") {
             $membros = @(Get-DistributionGroupMember -Identity $x.Guid.ToString() -ResultSize Unlimited -ErrorAction SilentlyContinue |
                 ForEach-Object { $_.DisplayName } | Sort-Object) -join ", "
@@ -1949,7 +1957,7 @@ function Coletar-ObjetosLab([string]$Referencia) {
             IsDirSynced = [bool]$x.IsDirSynced
             Origem      = if ($x.IsDirSynced) { "AD" } else { "Nuvem" }
             Email       = [string]$x.PrimarySmtpAddress
-            LegDN       = [string]$x.LegacyExchangeDN
+            LegDN       = [string]$leg
             X500        = @($x.EmailAddresses | Where-Object { "$_" -like "X500:*" } | ForEach-Object { ("$_").Substring(5) })
             Membros     = $membros
             FullAccess  = $fa
@@ -2000,6 +2008,7 @@ function Comparar-ObjetosLab($Origem, $Destino) {
         $o = @($Origem | Where-Object Nome -eq $n)[0]
         $d = @($Destino | Where-Object Nome -eq $n)[0]
         Write-Host ("   {0}" -f $n) -ForegroundColor White
+        if (-not $o.LegDN -and $null -eq $o.Membros -and $null -eq $o.FullAccess) { Write-Host "      [ .. ] nada a comparar para este tipo" -ForegroundColor DarkGray }
         $itens = @()
         if ($null -ne $o.Membros)    { $itens += ,@("Membros",    $o.Membros,    $d.Membros) }
         if ($null -ne $o.FullAccess) { $itens += ,@("FullAccess", $o.FullAccess, $d.FullAccess) }
