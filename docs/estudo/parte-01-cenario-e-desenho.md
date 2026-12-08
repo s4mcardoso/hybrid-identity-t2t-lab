@@ -110,6 +110,20 @@ Cada servidor olha só o próprio escopo. A mesma mudança no AD pode ter efeito
 
 > **Para guardar:** dentro de 30 dias, a âncora traz a conta de volta da lixeira; depois disso, volta uma conta nova e vazia.
 
+A âncora é uma ligação, não a conta em si. Enquanto o objeto está na lixeira, ela encontra ele. Depois de 30 dias, o objeto foi destruído e a âncora não tem mais nada para encontrar. Analogia: a âncora é o endereço, não a casa. Se a casa foi demolida, o endereço é o mesmo, mas a casa construída lá é nova.
+
+### O que volta ao restaurar da lixeira (até 30 dias)
+
+- **Volta:** todas as propriedades, o ObjectID, os grupos, as funções, as licenças e os aplicativos atribuídos. A caixa e o OneDrive voltam a ficar ligados à conta.
+- **Cuidado com licença:** as licenças voltam mesmo que não haja nenhuma disponível. O cliente pode ficar com mais licenças em uso do que comprou.
+- **Conta sincronizada se restaura pelo AD:** o Entra ID não é a fonte de autoridade dela. O jeito certo é voltar a conta para o escopo e deixar o Entra Connect restaurar. Restaurar pelo portal sem corrigir o AD não adianta: o próximo ciclo apaga de novo.
+- **Não volta:** os e-mails que chegaram enquanto a conta estava excluída foram devolvidos ao remetente.
+- **Depois de 30 dias:** nem o administrador nem o suporte da Microsoft conseguem restaurar.
+
+> **Para guardar:** até 30 dias volta quase tudo; conta sincronizada se restaura pelo AD; e-mail que chegou nesse meio-tempo não volta.
+
+Fonte: [Restore or remove a recently deleted user](https://learn.microsoft.com/entra/fundamentals/users-restore) e [Recover from deletions](https://learn.microsoft.com/entra/architecture/recover-from-deletions), Microsoft Learn.
+
 ## O Entra Connect precisa de trust para ler outra floresta?
 
 **Não.** Ele usa uma conta de conector para cada floresta e entra em cada uma com a credencial dela. Precisa de:
@@ -148,3 +162,4 @@ O desenho é a primeira coisa que se confere, antes de abrir qualquer ferramenta
 9. Depois de corrigir um filtro de OU com o agendador pausado, qual ciclo você roda e o que não pode esquecer no fim?
 10. Um usuário sai do escopo só do `SRV-ADC-Nexus`. O que acontece em cada tenant?
 11. Esse usuário volta para o escopo depois de uma semana. E depois de 40 dias. O que muda?
+12. O que volta e o que não volta quando um usuário é restaurado da lixeira? Por que restaurar pelo portal uma conta sincronizada pode não adiantar?
