@@ -1,6 +1,6 @@
 # Guia ODM M365: Contas (Discovery, Match e Map)
 
-**ODM M365:** [Visão geral](README.md) · **Contas** · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · **Contas** · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
 
 **Objetivo:** descobrir as contas da origem e ligar cada uma à conta certa do destino, para que todo o conteúdo migrado vá para o lugar certo e nenhuma conta seja duplicada.
 
@@ -128,4 +128,4 @@ Depois de um Match, a conferência é conta por conta, olhando **Target Name** e
 
 ---
 
-**ODM M365:** [Visão geral](README.md) · **Contas** · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · **Contas** · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*

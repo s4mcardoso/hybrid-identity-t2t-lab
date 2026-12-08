@@ -1,6 +1,6 @@
 # Guia ODM M365: OneDrive
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · **OneDrive** · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · **OneDrive** · SharePoint *(em breve)*
 
 **Objetivo:** migrar o OneDrive dos usuários com pré-carga e deltas, entendendo cada tela do assistente Migrate OneDrive, e provar o resultado arquivo por arquivo, pelo hash, com o kit de validação.
 
@@ -282,4 +282,4 @@ Nas duas opções, a coluna *Modified* mostra a data da **origem**, e não a da 
 
 ---
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · **OneDrive** · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · **OneDrive** · SharePoint *(em breve)*

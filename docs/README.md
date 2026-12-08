@@ -18,7 +18,7 @@ Na ordem em que entram no projeto:
 |---|---|---|---|---|
 | 1 | [**Entra Connect**](entra-connect/regras-e-x500.md) | Leva as contas do AD local para cada tenant e mantém o `immutableId` igual nos dois | ✅ Concluído | [Regras de sincronização e X500](entra-connect/regras-e-x500.md) |
 | 2 | [**Directory Sync**](directory-sync/) | Sincroniza objetos entre os ambientes, com SID History e sincronização de senha | 🟧 Falta a sincronização de senha | [Ambientes](directory-sync/ambientes.md) · [Template](directory-sync/template.md) · [Workflow](directory-sync/workflow.md) |
-| 3 | [**ODM M365**](odm-m365/) | Casa as contas e migra o conteúdo: e-mail, OneDrive, Teams, SharePoint e Power Platform | 🟧 Em andamento | [Contas](odm-m365/contas.md) · [Rótulos](odm-m365/rotulos.md) · [E-mail](odm-m365/email.md) · [Teams e grupos](odm-m365/teams-grupos.md) · [Power Platform](odm-m365/power-platform.md) |
+| 3 | [**ODM M365**](odm-m365/) | Casa as contas e migra o conteúdo: e-mail, OneDrive, Teams, SharePoint e Power Platform | 🟧 Em andamento | [Contas](odm-m365/contas.md) · [Rótulos](odm-m365/rotulos.md) · [E-mail](odm-m365/email.md) · [Grupos e objetos](odm-m365/grupos-e-objetos.md) · [Teams e grupos](odm-m365/teams-grupos.md) · [Power Platform](odm-m365/power-platform.md) |
 | 4 | [**ODM Active Directory**](odm-ad/) | Muda as estações de domínio e refaz as permissões (ReACL) | ⬜ Planejado | Em breve |
 
 ```

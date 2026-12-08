@@ -1,6 +1,6 @@
 # Guia ODM M365: E-mail (Mailboxes)
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · **E-mail** · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · **E-mail** · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
 
 **Objetivo:** migrar caixas de correio (e-mail, calendário, contatos, tarefas, regras e permissões) com pré-carga, deltas, passada final e Switch, entendendo cada tela do assistente Migrate Mail e provando o resultado com o kit de validação.
 
@@ -566,4 +566,4 @@ As contagens de itens confirmam a lição do delta. O Teste Nexus 2, aberto no d
 
 ---
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · **E-mail** · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · **E-mail** · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*

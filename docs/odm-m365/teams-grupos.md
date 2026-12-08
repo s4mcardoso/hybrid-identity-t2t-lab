@@ -1,6 +1,6 @@
 # Guia ODM M365: Teams e grupos
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · **Teams e grupos** · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · **Teams e grupos** · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
 
 **Objetivo:** migrar Teams, grupos do Microsoft 365 e grupos de segurança, escolhendo o caminho certo para cada tipo e preparando o destino antes do conteúdo.
 
@@ -221,4 +221,4 @@ Confira nome, tenants, prioridade e início. Marque **Save task settings as a te
 
 ---
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · **Teams e grupos** · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · **Teams e grupos** · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*

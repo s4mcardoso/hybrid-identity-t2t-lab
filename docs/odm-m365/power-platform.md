@@ -1,6 +1,6 @@
 # Guia ODM M365: Migração de Power Platform (Power Apps e Power Automate)
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · **Power Platform** · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · **Power Platform** · [OneDrive](onedrive.md) · SharePoint *(em breve)*
 
 **Cenário 1: Carve-out (Acme → Nexus)** · lab concluído em 02/12/2026
 
@@ -1035,4 +1035,4 @@ Por isso o cutover usa as **duas** medidas: desativar os fluxos (a única que pa
 
 ---
 
-**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · **Power Platform** · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** [Visão geral](README.md) · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · **Power Platform** · [OneDrive](onedrive.md) · SharePoint *(em breve)*

@@ -1,6 +1,6 @@
 # Guia ODM M365: visão geral
 
-**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
 
 **Objetivo:** reunir o que vale para todos os módulos do Quest On Demand Migration para Microsoft 365 (*Accounts and User data*): a ordem do trabalho, o que preparar nos tenants, como acompanhar as tarefas e como validar. Cada módulo tem o seu guia, tela por tela.
 
@@ -18,6 +18,7 @@ Na ordem em que costumam entrar no projeto:
 | 2 | **Rótulos** | Rótulos de confidencialidade com criptografia, descobertos e casados antes do conteúdo | 🟧 Descoberta feita, Match pendente | [Rótulos](rotulos.md) |
 | 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | ✅ Concluído até o Switch; a troca da caixa antiga por contato fica para a limpeza | [E-mail](email.md) |
 | 4 | **OneDrive** | Arquivos pessoais dos usuários | ✅ Pré-carga e 2 deltas validados pelo hash | [OneDrive](onedrive.md) |
+| 4b | **Grupos e objetos** | Listas, grupos com e-mail, caixas compartilhadas e de sala, da nuvem e do AD: Match, Migrate, permissões e X500 | ✅ Validado lado a lado (membros, acessos e X500) | [Grupos e objetos](grupos-e-objetos.md) |
 | 5 | **Teams e grupos** | Teams, grupos do M365 e grupos de segurança: Provision e Migrate | 🟧 Em andamento | [Teams e grupos](teams-grupos.md) |
 | 6 | **SharePoint** | Sites que não são de Team | ⬜ Planejado | Em breve |
 | 7 | **Power Platform** | Ambientes, apps, fluxos e Dataverse, do Validate ao cutover | ✅ Concluído | [Power Platform](power-platform.md) |
@@ -124,4 +125,4 @@ Esse relatório fica como evidência do "antes". Depois da migração roda de no
 
 ---
 
-**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
+**ODM M365:** **Visão geral** · [Contas](contas.md) · [Rótulos](rotulos.md) · [E-mail](email.md) · [Grupos e objetos](grupos-e-objetos.md) · [Teams e grupos](teams-grupos.md) · [Power Platform](power-platform.md) · [OneDrive](onedrive.md) · SharePoint *(em breve)*
