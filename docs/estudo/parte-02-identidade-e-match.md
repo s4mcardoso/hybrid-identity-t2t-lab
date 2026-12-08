@@ -80,6 +80,32 @@ Ele não sabe diferenciar "essa pessoa não existe no destino" de "existe, mas e
 
 > **Para guardar:** sem par, o Migrate cria. Quem não casou não migra até alguém decidir o que ele é.
 
+## Contas criadas direto na nuvem não têm `immutableId`
+
+O `immutableId` vem do `ms-DS-ConsistencyGuid` **do AD**. Uma conta criada direto na nuvem nunca passou pelo AD, então não tem essa chave. Para esse tipo de conta, a chave forte não existe.
+
+Quando a chave forte não existe, não se pula direto para a mais fraca: desce-se um degrau de cada vez (`mail`, `employeeId`) e o que sobra se fecha com um arquivo aprovado pelo cliente.
+
+### Chamado: a Ana do Comercial vendo e-mails do Financeiro
+
+> "Hoje foi o primeiro dia da Ana Souza, do Comercial, no tenant novo. Ela está vendo e-mails que não são dela: relatórios do Financeiro, conversas com o banco, holerites. Tem uma Ana Souza no Financeiro também. Os outros usuários da onda estão normais."
+>
+> Na onda havia um lote de contas criadas direto na nuvem, e um colega casou esse lote por `displayName` para ganhar tempo.
+
+**Causa:** sem `immutableId` no lote, o Match por `displayName` casou a Ana do Financeiro da origem com a Ana do Comercial do destino. Os usuários vindos do AD casaram por `immutableId`, por isso "os outros estão normais".
+
+**Por que é mais grave que perder acesso:** uma pessoa está vendo dados pessoais de outra. É vazamento de dados (LGPD), não só problema técnico.
+
+**O que fazer, em ordem:**
+
+1. **Avisar:** escalar na hora para o gerente do projeto e o cliente, que aciona segurança e privacidade. Bloquear ou não o acesso da Ana do Comercial é decisão do cliente.
+2. **Estancar:** pausar as tarefas do ODM desse lote (deltas e agendamentos), senão o próximo delta manda mais e-mail para a caixa errada.
+3. **Confirmar o lote inteiro:** revisar todos os pares casados por `displayName`. "Os outros estão normais" pode ser "os outros ainda não perceberam".
+4. **Corrigir:** com o cliente, remover o conteúdo migrado errado (por exemplo, pesquisa de conteúdo e exclusão no Purview), refazer o Match do lote por chave confiável com arquivo aprovado e migrar a Ana do Financeiro para a conta certa.
+5. **Provar:** conferir as duas caixas e registrar o incidente.
+
+> **Para guardar:** quando o erro expõe dado de alguém, o primeiro passo é avisar, não consertar.
+
 ## Perguntas para treinar
 
 1. Por que o `displayName` é a chave mais fraca? Dê dois exemplos e o estrago de cada um.
@@ -88,3 +114,5 @@ Ele não sabe diferenciar "essa pessoa não existe no destino" de "existe, mas e
 4. O que o Migrate de contas faz com uma conta que não casou? Por que isso é um problema se a pessoa já existe no destino?
 5. Sobraram 15 contas sem par e o prazo está apertado. O que você faz?
 6. Quando você usaria *Map to new account*?
+7. Por que uma conta criada direto na nuvem não tem `immutableId`? Qual chave você usaria para casar um lote dessas contas?
+8. Um usuário está vendo e-mails de outra pessoa depois da migração. Qual é o primeiro passo, e por que não é consertar?
