@@ -106,6 +106,27 @@ Quando a chave forte não existe, não se pula direto para a mais fraca: desce-s
 
 > **Para guardar:** quando o erro expõe dado de alguém, o primeiro passo é avisar, não consertar.
 
+### Como se corrige na prática
+
+Não existe "desfazer" no ODM: ele copia, mas não apaga no destino. A correção tem quatro frentes.
+
+| Frente | Como | Onde |
+|---|---|---|
+| **Desfazer o par errado** | Selecionar as contas e usar **Clear existing matches** | ODM, aba Accounts ([guia de contas](../odm-m365/contas.md)) |
+| **Casar certo** | **Map from File** com UPN ou `mail` conferido par a par, aprovado pelo cliente | ODM, aba Accounts |
+| **Limpar a caixa errada** | Com o time de Exchange e compliance do cliente (ver abaixo) | Purview ou script |
+| **Migrar de novo** | Migrar a caixa da Ana do Financeiro para a conta certa. Se o ODM tratar como já migrada, **Reset Migration** força a cópia completa | ODM, aba Mailboxes |
+
+**Limpar a caixa errada:**
+- **Pouco conteúdo:** pesquisa de conteúdo no Purview limitada à caixa, filtrando os itens do Financeiro, e ação de exclusão. Remove no máximo 10 itens por caixa a cada execução.
+- **Muito conteúdo:** script do time do cliente, ou, se a caixa só tem o conteúdo errado (ninguém usou ainda), esvaziar ou recriar a caixa.
+- **Retenção:** com retenção ativa, o que é apagado continua em *Recoverable Items*. O compliance do cliente decide.
+- **OneDrive e Teams:** se o lote também foi migrado neles, o problema pode estar lá.
+
+Por fim, provar: as duas caixas conferidas pelo kit de validação e um relatório do incidente.
+
+> **Para guardar:** desfaz o par, casa certo com arquivo aprovado, limpa com o cliente, migra de novo e prova.
+
 ## Perguntas para treinar
 
 1. Por que o `displayName` é a chave mais fraca? Dê dois exemplos e o estrago de cada um.
@@ -116,3 +137,5 @@ Quando a chave forte não existe, não se pula direto para a mais fraca: desce-s
 6. Quando você usaria *Map to new account*?
 7. Por que uma conta criada direto na nuvem não tem `immutableId`? Qual chave você usaria para casar um lote dessas contas?
 8. Um usuário está vendo e-mails de outra pessoa depois da migração. Qual é o primeiro passo, e por que não é consertar?
+9. Como se desfaz um Match errado no ODM, e como se casa de novo?
+10. O ODM migrou conteúdo para a caixa errada. Por que ele não resolve sozinho, e quem limpa?
