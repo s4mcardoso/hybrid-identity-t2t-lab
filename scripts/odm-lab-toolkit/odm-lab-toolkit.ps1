@@ -2625,8 +2625,10 @@ function Invoke-GruposAD {
     Write-Host ""
     Write-Host "     [1]  Criar ou completar os grupos   " -ForegroundColor Cyan -NoNewline; Write-Host ("LAB-DL-{0}, LAB-MESG-{0} e LAB-SG-{0}" -f $f.Sufixo) -ForegroundColor Gray
     Write-Host "     [2]  Só ver os grupos LAB-*" -ForegroundColor Cyan
+    Write-Host "     [3]  Gravar o X500 da origem        " -ForegroundColor Cyan -NoNewline; Write-Host "lê o LegacyExchangeDN dos grupos na origem e grava X500 nos proxyAddresses do AD" -ForegroundColor Gray
     Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
-    $op = Ler-Opcao "Opção:" @("1", "2")
+    $op = Ler-Opcao "Opção:" @("1", "2", "3")
+    if ($op -eq "3") { Gravar-X500GruposAD $vmrun $dc $f; return }
     $cred = Credencial-Floresta $f.Dominio
     if ($op -eq "2") {
         $saida = Rodar-NaVM $vmrun $dc $cred (Script-GruposAD $f.Sufixo @() -SoListar) "listar os grupos LAB-*"
@@ -2649,6 +2651,48 @@ function Invoke-GruposAD {
         Write-Host $saida -ForegroundColor Gray
     }
     Info "o Entra Connect leva os grupos na próxima sincronização (a cada 30 min), ou agora pela opção [15]."
+}
+
+# X500 dos grupos do AD: o LegacyExchangeDN da origem vira X500 nos proxyAddresses do próprio grupo no AD.
+# Funciona para grupos porque as regras customizadas do SRV-ADC-Nexus (UPN, mail, proxyAddresses) valem só para usuários.
+function Gravar-X500GruposAD([string]$Vmrun, $dc, $f) {
+    Etapa "1. LegacyExchangeDN dos grupos na ORIGEM"
+    $null = Conectar-ExchangeTenant $script:Origem
+    $grupos = @()
+    try {
+        $grupos = @(Get-DistributionGroup -Filter "Name -like 'LAB-*-$($f.Sufixo)'" -ResultSize Unlimited -ErrorAction SilentlyContinue |
+            Where-Object IsDirSynced |
+            ForEach-Object { [pscustomobject]@{ Nome = $_.Name; X500 = "X500:$($_.LegacyExchangeDN)" } })
+    } finally {
+        Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+    }
+    if (-not $grupos.Count) { Encerrar "Nenhum grupo LAB-*-$($f.Sufixo) sincronizado com e-mail na origem." }
+    foreach ($g in $grupos) { Write-Host ("   {0,-22} {1}" -f $g.Nome, (Cortar $g.X500 95)) -ForegroundColor Gray }
+
+    Etapa "2. Gravar no AD ($($f.Dominio))"
+    Info "o X500 entra nos proxyAddresses do grupo, sem apagar o que já existe. O Entra Connect leva aos dois tenants."
+    Info "na origem, o X500 aponta para o próprio grupo: não muda nada. No destino, é o que faz respostas antigas chegarem."
+    if (-not (Confirmar ("Gravar o X500 em {0} grupo(s) no AD?" -f $grupos.Count))) { Encerrar "Nada foi alterado." }
+    $linhas = ($grupos | ForEach-Object { "    @{ Nome = '$($_.Nome)'; X500 = '$($_.X500)' }" }) -join ",`r`n"
+    $codigo = @"
+`$lista = @(
+$linhas
+)
+foreach (`$g in `$lista) {
+    `$ad = Get-ADGroup -Filter "Name -eq '`$(`$g.Nome)'" -Properties proxyAddresses
+    if (-not `$ad) { Write-Output "[ !! ] `$(`$g.Nome) não existe no AD"; continue }
+    if (@(`$ad.proxyAddresses) -contains `$g.X500) { Write-Output "[ .. ] `$(`$g.Nome): X500 já estava gravado"; continue }
+    Set-ADGroup -Identity `$ad -Add @{ proxyAddresses = `$g.X500 }
+    Write-Output "[ OK ] `$(`$g.Nome): X500 gravado"
+}
+Write-Output ""
+Get-ADGroup -Filter "Name -like 'LAB-*'" -Properties proxyAddresses | Sort-Object Name |
+    Select-Object Name, @{n='proxyAddresses'; e={ (`$_.proxyAddresses | ForEach-Object { if (`$_.Length -gt 70) { `$_.Substring(0, 70) + '...' } else { `$_ } }) -join ' | ' }} | Format-List
+"@
+    $cred = Credencial-Floresta $f.Dominio
+    $saida = Rodar-NaVM $Vmrun $dc $cred $codigo "gravar o X500 nos grupos"
+    if ($saida) { Etapa "Saída do $($dc.Nome)"; Write-Host $saida -ForegroundColor Gray }
+    Info "agora: [15] para sincronizar os dois Entra Connect, e [12] (Só conferir, Os dois) para ver o X500 no destino."
 }
 
 function Invoke-SincronizarADC {
