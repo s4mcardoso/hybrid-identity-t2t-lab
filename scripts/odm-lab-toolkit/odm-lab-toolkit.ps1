@@ -1781,11 +1781,20 @@ function Exo-Origem($r) {
 function Invoke-ObjetosExchange {
     Titulo "OBJETOS DO EXCHANGE" "lista, grupo com e-mail, contato, caixa compartilhada e sala, criados na nuvem"
     $t = @(Escolher-Tenants -Unico)[0]
-    $r = Pergunta ("Membros (Enter = {0}):" -f ($script:Membros -join ","))
-    $membros = if ($r) { @($r -split '\s*,\s*' | Where-Object { $_ }) } else { @($script:Membros) }
+    Write-Host ""
+    Write-Host "     [1]  Criar ou completar os objetos -Cloud   " -ForegroundColor Cyan -NoNewline; Write-Host "e depois conferir" -ForegroundColor Gray
+    Write-Host "     [2]  Só conferir                            " -ForegroundColor Cyan -NoNewline; Write-Host "todos os LAB-* do tenant, da nuvem e do AD (não cria nada)" -ForegroundColor Gray
+    Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
+    $modoExo = Ler-Opcao "Opção:" @("1", "2")
+    $membros = @($script:Membros)
+    if ($modoExo -eq "1") {
+        $r = Pergunta ("Membros (Enter = {0}):" -f ($script:Membros -join ","))
+        if ($r) { $membros = @($r -split '\s*,\s*' | Where-Object { $_ }) }
+    }
 
     $dom = Conectar-ExchangeTenant $t
     try {
+        if ($modoExo -eq "2") { Conferir-ObjetosExchange $dom @($membros | ForEach-Object { if ($_ -like "*@*") { $_ } else { "$_@$dom" } } | Select-Object -First 1); return }
         Etapa "Membros"
         $upns = @()
         foreach ($m in $membros) {
@@ -1866,10 +1875,19 @@ function Invoke-ObjetosExchange {
             if (-not $script:Simular) { Ok "LAB-Sala-Cloud criada" }
         } else { Ok "LAB-Sala-Cloud já existe" }
 
+        Conferir-ObjetosExchange $dom $m1
+    } finally {
+        Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+    }
+}
+
+function Conferir-ObjetosExchange([string]$dom, [string]$Referencia) {
         Etapa "Conferência: de onde veio cada objeto"
         Info "IsDirSynced = True quer dizer que o objeto veio do AD pelo Entra Connect."
-        $lista = @(Get-Recipient -Filter "Name -like 'LAB-*'" -ResultSize Unlimited -ErrorAction SilentlyContinue)
-        $lista += @(Get-Recipient -Identity $m1 -ErrorAction SilentlyContinue)
+        Info "grupo de segurança sem e-mail não aparece aqui (o Exchange só lista o que tem e-mail)."
+        $lista = @(Get-Recipient -Filter "Name -like 'LAB-*' -or DisplayName -like 'LAB-*'" -ResultSize Unlimited -ErrorAction SilentlyContinue)
+        if ($Referencia) { $lista += @(Get-Recipient -Identity $Referencia -ErrorAction SilentlyContinue) }
+        $lista = @($lista | Sort-Object Guid -Unique)
         $linhas = foreach ($x in ($lista | Sort-Object DisplayName)) {
             [pscustomobject]@{
                 Nome        = $x.DisplayName
@@ -1880,9 +1898,6 @@ function Invoke-ObjetosExchange {
             }
         }
         Tabela $linhas @("Nome", "Tipo", "IsDirSynced", "Origem", "Email")
-    } finally {
-        Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
-    }
 }
 
 # ##################################################################################
