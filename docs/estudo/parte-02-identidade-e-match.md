@@ -45,7 +45,9 @@ Exemplo: o `SRV-ADC-Acme` com `ms-DS-ConsistencyGuid` e o `SRV-ADC-Nexus` instal
 - O `immutableId` do mesmo usuário seria diferente nos dois tenants.
 - O Match por `immutableId` no ODM não casaria ninguém, e seria preciso casar por `mail`, `employeeId` ou arquivo.
 
-A âncora não importa para cada tenant sozinho; importa **para a migração**. Por isso, num projeto, uma das primeiras conferências é qual âncora cada Entra Connect usa.
+Cada tenant é um mundo separado: um não sabe que o outro existe e nenhum compara o `immutableId` com o do outro. Para cada tenant funcionar, basta a âncora ser única e estável lá dentro. Quem compara os dois lados é o **ODM**, no Match: âncora igual nos dois tenants é o que ele usa para ter certeza de que é a mesma pessoa. Por isso, num projeto, uma das primeiras conferências é qual âncora cada Entra Connect usa.
+
+**Analogia:** dois hospitais que não conversam entre si, os dois cadastrando pelo CPF. Na transferência de um paciente, o hospital novo compara o CPF dos dois prontuários e tem certeza. Se um deles usasse um número interno próprio, o dia a dia funcionaria, mas a transferência teria que ser conferida por nome e data de nascimento.
 
 > **Para guardar:** âncora igual nos dois lados dá o Match mais seguro; âncora diferente obriga a casar por outro caminho.
 
