@@ -1795,16 +1795,15 @@ function Invoke-ObjetosExchange {
                 $ref = "{0}@{1}" -f $script:Membros[0], $dom
                 $linhas = @(Coletar-ObjetosLab $ref)
                 $papel = if ($t -eq $script:Origem) { "ORIGEM" } else { "DESTINO" }
-                Etapa ("Conferência na {0} ({1})" -f $papel, $dom)
-                Info "IsDirSynced = True quer dizer que o objeto veio do AD pelo Entra Connect."
-                Info "grupo de segurança sem e-mail não aparece aqui (o Exchange só lista o que tem e-mail)."
-                Tabela $linhas @("Nome", "Tipo", "IsDirSynced", "Origem", "Email")
+                Etapa ("{0} · {1}" -f $papel, $dom)
+                Mostrar-ObjetosLab $linhas $dom
                 $porTenant[$t] = $linhas
             } finally {
                 Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
             }
         }
         if ($porTenant.Count -eq 2) { Comparar-ObjetosLab $porTenant[$script:Origem] $porTenant[$script:Destino] }
+        Info "grupo de segurança sem e-mail (ex.: LAB-SG-*) não aparece: o Exchange só lista o que tem e-mail."
         return
     }
 
@@ -1895,11 +1894,31 @@ function Invoke-ObjetosExchange {
         } else { Ok "LAB-Sala-Cloud já existe" }
 
         Etapa "Conferência: de onde veio cada objeto"
-        Info "IsDirSynced = True quer dizer que o objeto veio do AD pelo Entra Connect."
-        Tabela @(Coletar-ObjetosLab $m1) @("Nome", "Tipo", "IsDirSynced", "Origem", "Email")
+        Mostrar-ObjetosLab @(Coletar-ObjetosLab $m1) $dom
     } finally {
         Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
     }
+}
+
+# tipo do Exchange em português curto
+function Tipo-Curto([string]$t) {
+    switch ($t) {
+        "UserMailbox"                    { "Usuário" }
+        "SharedMailbox"                  { "Caixa compartilhada" }
+        "RoomMailbox"                    { "Sala" }
+        "EquipmentMailbox"               { "Equipamento" }
+        "MailContact"                    { "Contato" }
+        "MailUser"                       { "Usuário de e-mail" }
+        "MailUniversalDistributionGroup" { "Lista de distribuição" }
+        "MailUniversalSecurityGroup"     { "Grupo com e-mail" }
+        "GroupMailbox"                   { "Grupo do M365" }
+        "DynamicDistributionGroup"       { "Lista dinâmica" }
+        default                          { $t }
+    }
+}
+function Cortar([string]$t, [int]$n) {
+    if ($t.Length -le $n) { return $t }
+    return $t.Substring(0, $n - 1) + "…"
 }
 
 # todos os destinatários LAB-* do tenant conectado, mais um usuário de referência
@@ -1910,31 +1929,47 @@ function Coletar-ObjetosLab([string]$Referencia) {
     foreach ($x in ($lista | Sort-Object DisplayName)) {
         [pscustomobject]@{
             Nome        = $x.DisplayName
-            Tipo        = $x.RecipientTypeDetails
-            IsDirSynced = $x.IsDirSynced
-            Origem      = Exo-Origem $x
-            Email       = $x.PrimarySmtpAddress
+            Tipo        = Tipo-Curto ([string]$x.RecipientTypeDetails)
+            IsDirSynced = [bool]$x.IsDirSynced
+            Origem      = if ($x.IsDirSynced) { "AD" } else { "Nuvem" }
+            Email       = [string]$x.PrimarySmtpAddress
         }
     }
 }
 
-# lado a lado: cada objeto e como ele está na origem e no destino
+# tabela de um tenant: e-mail sem o domínio do tenant (o domínio vai no título)
+function Mostrar-ObjetosLab($Linhas, [string]$Dominio) {
+    if (-not @($Linhas).Count) { Info "(nenhum objeto LAB-* com e-mail)"; return }
+    Write-Host ("   {0,-26} {1,-22} {2,-7} {3}" -f "Objeto", "Tipo", "Veio de", "E-mail (@$Dominio quando não indicado)") -ForegroundColor DarkGray
+    foreach ($l in $Linhas) {
+        $mail = if ($l.Email -like "*@$Dominio") { ($l.Email -split "@")[0] } else { $l.Email }
+        $cor = if ($l.Origem -eq "AD") { "Cyan" } else { "White" }
+        Write-Host ("   {0,-26} {1,-22} {2,-7} {3}" -f (Cortar $l.Nome 26), (Cortar $l.Tipo 22), $l.Origem, $mail) -ForegroundColor $cor
+    }
+    Write-Host ""
+    Write-Host "   Veio de: Nuvem = criado no Microsoft 365 · AD = sincronizado pelo Entra Connect (IsDirSynced)" -ForegroundColor DarkGray
+}
+
+# lado a lado: onde cada objeto existe e o que isso quer dizer para a migração
 function Comparar-ObjetosLab($Origem, $Destino) {
     Etapa "Lado a lado: origem x destino"
     $nomes = @(@($Origem) + @($Destino) | ForEach-Object { $_.Nome } | Where-Object { $_ } | Sort-Object -Unique)
-    $linhas = foreach ($n in $nomes) {
+    Write-Host ("   {0,-26} {1,-22} {2,-8} {3,-8} {4}" -f "Objeto", "Tipo", "Origem", "Destino", "O que significa") -ForegroundColor DarkGray
+    foreach ($n in $nomes) {
         $o = @($Origem | Where-Object Nome -eq $n)[0]
         $d = @($Destino | Where-Object Nome -eq $n)[0]
-        $situacao = if ($o -and $d) { "nos dois" } elseif ($o) { "só na origem" } else { "só no destino" }
-        [pscustomobject]@{
-            Nome         = $n
-            Situacao     = $situacao
-            "Na origem"  = if ($o) { "{0} · {1}" -f $o.Origem, $o.Email } else { "-" }
-            "No destino" = if ($d) { "{0} · {1}" -f $d.Origem, $d.Email } else { "-" }
-        }
+        $tipo = if ($o) { $o.Tipo } else { $d.Tipo }
+        $co = if ($o) { $o.Origem } else { "—" }
+        $cd = if ($d) { $d.Origem } else { "—" }
+        if ($o -and $d -and $o.Origem -eq "AD" -and $d.Origem -eq "AD") { $sig = "já sincronizado: o ODM só casa (Match)"; $cor = "Green" }
+        elseif ($o -and $d)                                          { $sig = "existe nos dois (migrado ou criado nos dois)"; $cor = "Green" }
+        elseif ($o -and $o.Origem -eq "Nuvem")                       { $sig = "falta migrar: trabalho do ODM M365"; $cor = "Yellow" }
+        elseif ($o)                                                  { $sig = "do AD, mas fora do escopo do destino"; $cor = "Yellow" }
+        else                                                         { $sig = "existe só no destino"; $cor = "Gray" }
+        Write-Host ("   {0,-26} {1,-22} {2,-8} {3,-8} {4}" -f (Cortar $n 26), (Cortar $tipo 22), $co, $cd, $sig) -ForegroundColor $cor
     }
-    Tabela $linhas @("Nome", "Situacao", "Na origem", "No destino")
-    Info "'-Cloud' só na origem é o esperado antes do ODM migrar. Objeto do AD da nexus.lab nos dois chegou pela sincronização, sem migração."
+    Write-Host ""
+    Write-Host "   Origem e Destino: Nuvem = criado no Microsoft 365 · AD = sincronizado · — = não existe" -ForegroundColor DarkGray
 }
 
 # ##################################################################################
