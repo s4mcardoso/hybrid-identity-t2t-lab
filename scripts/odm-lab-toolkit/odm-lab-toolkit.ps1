@@ -23,6 +23,8 @@
         [10] AD local                    rodar no controlador de domínio
       VALIDAR A MIGRAÇÃO
         [11] Kit de validação            conteúdo conhecido, OneDrive e relatório HTML
+      LAB (VMWARE)
+        [13] VMs do lab                  ligar e desligar as VMs na ordem certa (DCs primeiro)
 
     Regras que valem para todas as opções:
       - Todo login confere se caiu no tenant certo antes de qualquer mudança.
@@ -1881,6 +1883,194 @@ function Invoke-ObjetosExchange {
 }
 
 # ##################################################################################
+#  VMs DO LAB (VMWARE WORKSTATION)
+#  Acha as VMs pela biblioteca do Workstation (inventory.vmls), mostra o estado
+#  e liga ou desliga na ordem certa: DCs primeiro, depois Entra Connect,
+#  depois os agentes do ODM e por último o resto. Desligar faz o caminho inverso.
+#  Usa o vmrun, que vem com o VMware Workstation.
+# ##################################################################################
+function Achar-Vmrun {
+    $cand = @(
+        "${env:ProgramFiles(x86)}\VMware\VMware Workstation\vmrun.exe",
+        "$env:ProgramFiles\VMware\VMware Workstation\vmrun.exe"
+    )
+    foreach ($c in $cand) { if ($c -and (Test-Path $c)) { return $c } }
+    $cmd = Get-Command vmrun.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    Encerrar "Não achei o vmrun.exe. Ele vem com o VMware Workstation, normalmente em C:\Program Files (x86)\VMware\VMware Workstation."
+}
+
+function Papel-VM([string]$Nome) {
+    if ($Nome -match 'DC\d|^DC|-DC') { return [pscustomobject]@{ Ordem = 1; Papel = "Controlador de domínio" } }
+    if ($Nome -match 'ADC|AADC|Connect') { return [pscustomobject]@{ Ordem = 2; Papel = "Entra Connect Sync" } }
+    if ($Nome -match 'ODM')            { return [pscustomobject]@{ Ordem = 3; Papel = "Agente do Quest ODM" } }
+    return [pscustomobject]@{ Ordem = 4; Papel = "Outra" }
+}
+
+function Listar-VMs([string]$Vmrun) {
+    $vmx = [ordered]@{}
+    # 1. biblioteca do Workstation: vmlistN.config = "C:\...\vm.vmx" e vmlistN.DisplayName = "..."
+    $inv = Join-Path $env:APPDATA "VMware\inventory.vmls"
+    $nomes = @{}
+    if (Test-Path $inv) {
+        $linhas = Get-Content $inv -ErrorAction SilentlyContinue
+        foreach ($l in $linhas) {
+            if ($l -match '^(vmlist\d+)\.DisplayName\s*=\s*"(.*)"') { $nomes[$Matches[1]] = $Matches[2] }
+        }
+        foreach ($l in $linhas) {
+            if ($l -match '^(vmlist\d+)\.config\s*=\s*"(.+\.vmx)"') {
+                $p = $Matches[2]
+                if (Test-Path $p) { $vmx[$p.ToLower()] = @{ Caminho = $p; Nome = $nomes[$Matches[1]] } }
+            }
+        }
+    }
+    # 2. pasta informada antes (guardada em vm-pasta.txt ao lado do toolkit)
+    $arqPasta = Join-Path $script:Raiz "vm-pasta.txt"
+    if (Test-Path $arqPasta) {
+        $pasta = (Get-Content $arqPasta -TotalCount 1).Trim()
+        if ($pasta -and (Test-Path $pasta)) {
+            Get-ChildItem $pasta -Recurse -Filter *.vmx -ErrorAction SilentlyContinue |
+                Where-Object { $_.Extension -eq '.vmx' } |
+                ForEach-Object { if (-not $vmx.Contains($_.FullName.ToLower())) { $vmx[$_.FullName.ToLower()] = @{ Caminho = $_.FullName; Nome = $null } } }
+        }
+    }
+    # 3. as que estão ligadas agora (mesmo se não estiverem na biblioteca)
+    $ligadas = @(& $Vmrun list 2>$null | Select-Object -Skip 1 | Where-Object { $_ -match '\.vmx$' })
+    foreach ($l in $ligadas) { if (-not $vmx.Contains($l.ToLower())) { $vmx[$l.ToLower()] = @{ Caminho = $l; Nome = $null } } }
+    $ligadasLc = @($ligadas | ForEach-Object { $_.ToLower() })
+
+    $lista = foreach ($k in $vmx.Keys) {
+        $v = $vmx[$k]
+        $nome = if ($v.Nome) { $v.Nome } else { [IO.Path]::GetFileNameWithoutExtension($v.Caminho) }
+        $pp = Papel-VM $nome
+        [pscustomobject]@{
+            Ordem   = $pp.Ordem
+            Nome    = $nome
+            Papel   = $pp.Papel
+            Estado  = if ($ligadasLc -contains $k) { "Ligada" } else { "Desligada" }
+            Caminho = $v.Caminho
+        }
+    }
+    return @($lista | Sort-Object Ordem, Nome)
+}
+
+function Mostrar-VMs($vms) {
+    Etapa "VMs encontradas"
+    if (-not $vms.Count) { Info "(nenhuma VM encontrada)"; return }
+    foreach ($v in $vms) {
+        $cor = if ($v.Estado -eq "Ligada") { "Green" } else { "Gray" }
+        Write-Host ("   {0}  {1,-24} {2,-24} {3}" -f $v.Ordem, $v.Nome, $v.Papel, $v.Estado) -ForegroundColor $cor
+    }
+}
+
+function Esperar-Tools([string]$Vmrun, $vm, [int]$Segundos = 300) {
+    $fim = (Get-Date).AddSeconds($Segundos)
+    while ((Get-Date) -lt $fim) {
+        $st = (& $Vmrun -T ws checkToolsState $vm.Caminho 2>$null) -join ""
+        if ($st -match 'running') { return $true }
+        Start-Sleep -Seconds 10
+    }
+    return $false
+}
+
+function Ligar-VM([string]$Vmrun, $vm) {
+    if ($vm.Estado -eq "Ligada") { Info "$($vm.Nome) já está ligada"; return }
+    Mudar "ligaria $($vm.Nome)" {
+        $saida = (& $Vmrun -T ws start $vm.Caminho 2>&1) -join " "
+        if ($LASTEXITCODE -ne 0) { Falha "$($vm.Nome): $saida" } else { Ok "$($vm.Nome) ligando" }
+    } | Out-Null
+}
+
+function Desligar-VM([string]$Vmrun, $vm) {
+    if ($vm.Estado -ne "Ligada") { return }
+    Mudar "desligaria $($vm.Nome) pelo Windows (soft)" {
+        $saida = (& $Vmrun -T ws stop $vm.Caminho soft 2>&1) -join " "
+        if ($LASTEXITCODE -ne 0) { Falha "$($vm.Nome): $saida" } else { Ok "$($vm.Nome) desligada" }
+    } | Out-Null
+}
+
+function Ligar-EmOrdem([string]$Vmrun, $vms, [int]$EsperaDC) {
+    foreach ($ordem in 1..4) {
+        $grupo = @($vms | Where-Object Ordem -eq $ordem)
+        if (-not $grupo.Count) { continue }
+        Etapa ("Etapa {0}: {1}" -f $ordem, $grupo[0].Papel)
+        foreach ($vm in $grupo) { Ligar-VM $Vmrun $vm }
+        if ($script:Simular) { continue }
+        $novas = @($grupo | Where-Object Estado -ne "Ligada")
+        if ($ordem -eq 1 -and $novas.Count) {
+            foreach ($vm in $novas) {
+                Info "esperando o Windows de $($vm.Nome) subir (VMware Tools respondendo, até 5 min)..."
+                if (Esperar-Tools $Vmrun $vm) { Ok "$($vm.Nome) respondendo" } else { Aviso "$($vm.Nome) não respondeu em 5 min; sigo mesmo assim." }
+            }
+            Info "mais $EsperaDC s para os serviços do AD (DNS, Netlogon, KDC) ficarem prontos..."
+            Start-Sleep -Seconds $EsperaDC
+        } elseif ($ordem -lt 4 -and $novas.Count) {
+            Info "30 s antes da próxima etapa..."
+            Start-Sleep -Seconds 30
+        }
+    }
+}
+
+function Invoke-VMs {
+    Titulo "VMs DO LAB" "liga e desliga as VMs do VMware Workstation na ordem certa"
+    $vmrun = Achar-Vmrun
+    Campo "vmrun" $vmrun
+    while ($true) {
+        $vms = @(Listar-VMs $vmrun)
+        if (-not $vms.Count) {
+            Aviso "não achei VMs na biblioteca do VMware Workstation."
+            $p = Pergunta "Pasta onde ficam as VMs (ex.: D:\VMs), ou Enter para voltar:"
+            if (-not $p) { Encerrar "Voltando." }
+            if (-not (Test-Path $p)) { Aviso "pasta não encontrada: $p"; continue }
+            Set-Content (Join-Path $script:Raiz "vm-pasta.txt") $p -Encoding UTF8
+            continue
+        }
+        Mostrar-VMs $vms
+        Write-Host ""
+        Info "ordem: 1 DCs · 2 Entra Connect · 3 agentes do ODM · 4 outras. O papel vem do nome da VM."
+        Write-Host ""
+        Write-Host "     [1]  Ligar tudo na ordem do lab     " -ForegroundColor Cyan -NoNewline; Write-Host "DCs primeiro, espera o AD subir, depois o resto" -ForegroundColor Gray
+        Write-Host "     [2]  Ligar só os DCs                " -ForegroundColor Cyan -NoNewline; Write-Host "para trabalhar só no AD" -ForegroundColor Gray
+        Write-Host "     [3]  Escolher quais ligar           " -ForegroundColor Cyan -NoNewline; Write-Host "liga as escolhidas, também na ordem do lab" -ForegroundColor Gray
+        Write-Host "     [4]  Ligar todas de uma vez         " -ForegroundColor Cyan -NoNewline; Write-Host "sem esperar os DCs (mais rápido, pode atrasar logins)" -ForegroundColor Gray
+        Write-Host "     [5]  Desligar tudo na ordem certa   " -ForegroundColor Cyan -NoNewline; Write-Host "membros primeiro, DCs por último" -ForegroundColor Gray
+        Write-Host "     [6]  Atualizar a lista" -ForegroundColor Cyan
+        Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
+        $op = Ler-Opcao "Opção:" @("1", "2", "3", "4", "5", "6")
+        switch ($op) {
+            "1" { Ligar-EmOrdem $vmrun $vms 60 }
+            "2" { Ligar-EmOrdem $vmrun @($vms | Where-Object Ordem -eq 1) 60 }
+            "3" {
+                $esc = @(Escolher-Lista ($vms | Select-Object Nome, Papel, Estado, Caminho) "Escolha as VMs para ligar" -Varios)
+                if (-not $esc.Count) { Info "nenhuma VM escolhida."; break }
+                $sel = @($vms | Where-Object { $esc.Caminho -contains $_.Caminho })
+                Ligar-EmOrdem $vmrun $sel 60
+            }
+            "4" {
+                Etapa "Ligando todas"
+                foreach ($vm in $vms) { Ligar-VM $vmrun $vm }
+            }
+            "5" {
+                $lig = @($vms | Where-Object Estado -eq "Ligada")
+                if (-not $lig.Count) { Info "nenhuma VM ligada."; break }
+                if (-not (Confirmar ("Desligar {0} VM(s) pelo Windows?" -f $lig.Count))) { break }
+                foreach ($ordem in 4, 3, 2, 1) {
+                    $grupo = @($lig | Where-Object Ordem -eq $ordem)
+                    if (-not $grupo.Count) { continue }
+                    Etapa ("Desligando: {0}" -f $grupo[0].Papel)
+                    foreach ($vm in $grupo) { Desligar-VM $vmrun $vm }
+                }
+            }
+            "6" { }
+        }
+        if ($op -ne "6") {
+            Write-Host ""
+            Info "estado atualizado:"
+        }
+    }
+}
+
+# ##################################################################################
 #  KIT DE VALIDAÇÃO
 #  Cria conteúdo conhecido nas contas de teste da origem (e-mails, pasta, anexo,
 #  reunião, contato e OneDrive) e valida a migração em 6 camadas, com relatório HTML.
@@ -3473,6 +3663,7 @@ $acoes = [ordered]@{
     "9"  = @{ Secao = "SENHAS";             Rotulo = "Nuvem";                       Desc = "todas as contas de nuvem, com alerta nas críticas";        Acao = { Invoke-SenhasNuvem } }
     "10" = @{ Secao = "SENHAS";             Rotulo = "AD local";                    Desc = "rodar no controlador de domínio";                          Acao = { Invoke-SenhasAD } }
     "11" = @{ Secao = "VALIDAR A MIGRAÇÃO"; Rotulo = "Kit de validação";            Desc = "conteúdo conhecido, OneDrive e relatório HTML";            Acao = { Invoke-KitValidacao -Tenant $script:Origem -TenantDestino $script:Destino -Simular:$script:Simular } }
+    "13" = @{ Secao = "LAB (VMWARE)";       Rotulo = "VMs do lab";                  Desc = "ligar e desligar na ordem certa (DCs primeiro)";           Acao = { Invoke-VMs } }
 }
 
 function Mostrar-Menu {
