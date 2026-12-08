@@ -19,7 +19,7 @@ Nasceu do meu lab ([Entra Connect + Quest ODM no VMware](../../README.md)) para 
 | 7. Usuários de teste | Cria e remove usuários cloud-only em lote, com prefixo e numeração | Sim |
 | 8. Grupos e Teams do piloto | Team privado (mensagem e arquivo), grupo do Microsoft 365 sem Team (conversa e arquivo) e grupo de segurança | Sim |
 | 12. Objetos do Exchange | Lista de distribuição, grupo de segurança com e-mail, contato, caixa compartilhada (FullAccess e SendAs) e caixa de sala, todos com o sufixo -Cloud. No fim, mostra todos os LAB-* e se cada um veio da nuvem ou do AD | Sim |
-| 13. VMs do lab | Acha as VMs na biblioteca do VMware Workstation e liga na ordem do lab (DCs, espera o AD subir, Entra Connect, agentes do ODM), liga só os DCs, as escolhidas ou todas de uma vez, e desliga na ordem inversa | Sim |
+| 13. VMs do lab | Acha as VMs na biblioteca do VMware Workstation e liga na ordem do lab (DCs, espera o AD subir, Entra Connect, agentes do ODM), liga só os DCs, as escolhidas ou todas de uma vez, e desliga na ordem inversa. Liga em segundo plano (sem abrir a janela do VMware), com opção para mostrar a janela | Sim |
 | 9. Senhas: Nuvem | Padroniza a senha das contas de nuvem, com nível de risco e alerta em cada uma | Sim |
 | 10. Senhas: AD local | Padroniza a senha no AD (rodar no controlador de domínio) | Sim |
 | 11. Kit de validação | Cria conteúdo conhecido nas contas de teste e valida a migração em 6 camadas, com relatório HTML | Depende do modo |

@@ -1976,8 +1976,11 @@ function Esperar-Tools([string]$Vmrun, $vm, [int]$Segundos = 300) {
 function Ligar-VM([string]$Vmrun, $vm) {
     if ($vm.Estado -eq "Ligada") { Info "$($vm.Nome) já está ligada"; return }
     Mudar "ligaria $($vm.Nome)" {
-        $saida = (& $Vmrun -T ws start $vm.Caminho 2>&1) -join " "
-        if ($LASTEXITCODE -ne 0) { Falha "$($vm.Nome): $saida" } else { Ok "$($vm.Nome) ligando" }
+        $modo = if ($script:VMJanela) { "gui" } else { "nogui" }
+        $saida = (& $Vmrun -T ws start $vm.Caminho $modo 2>&1) -join " "
+        if ($LASTEXITCODE -ne 0) { Falha "$($vm.Nome): $saida" }
+        elseif ($script:VMJanela) { Ok "$($vm.Nome) ligando" }
+        else { Ok "$($vm.Nome) ligando em segundo plano" }
     } | Out-Null
 }
 
@@ -2014,6 +2017,7 @@ function Ligar-EmOrdem([string]$Vmrun, $vms, [int]$EsperaDC) {
 function Invoke-VMs {
     Titulo "VMs DO LAB" "liga e desliga as VMs do VMware Workstation na ordem certa"
     $vmrun = Achar-Vmrun
+    if ($null -eq $script:VMJanela) { $script:VMJanela = $false }
     Campo "vmrun" $vmrun
     while ($true) {
         $vms = @(Listar-VMs $vmrun)
@@ -2028,6 +2032,7 @@ function Invoke-VMs {
         Mostrar-VMs $vms
         Write-Host ""
         Info "ordem: 1 DCs · 2 Entra Connect · 3 agentes do ODM · 4 outras. O papel vem do nome da VM."
+        if (-not $script:VMJanela) { Info "VM em segundo plano: para ver a tela, abra a VM na biblioteca do VMware Workstation." }
         Write-Host ""
         Write-Host "     [1]  Ligar tudo na ordem do lab     " -ForegroundColor Cyan -NoNewline; Write-Host "DCs primeiro, espera o AD subir, depois o resto" -ForegroundColor Gray
         Write-Host "     [2]  Ligar só os DCs                " -ForegroundColor Cyan -NoNewline; Write-Host "para trabalhar só no AD" -ForegroundColor Gray
@@ -2035,8 +2040,10 @@ function Invoke-VMs {
         Write-Host "     [4]  Ligar todas de uma vez         " -ForegroundColor Cyan -NoNewline; Write-Host "sem esperar os DCs (mais rápido, pode atrasar logins)" -ForegroundColor Gray
         Write-Host "     [5]  Desligar tudo na ordem certa   " -ForegroundColor Cyan -NoNewline; Write-Host "membros primeiro, DCs por último" -ForegroundColor Gray
         Write-Host "     [6]  Atualizar a lista" -ForegroundColor Cyan
+        $txtJanela = if ($script:VMJanela) { "agora: abre a janela do VMware" } else { "agora: segundo plano, sem janela" }
+        Write-Host "     [7]  Trocar o modo de ligar         " -ForegroundColor Cyan -NoNewline; Write-Host $txtJanela -ForegroundColor Gray
         Write-Host "     [0]  Voltar" -ForegroundColor DarkGray
-        $op = Ler-Opcao "Opção:" @("1", "2", "3", "4", "5", "6")
+        $op = Ler-Opcao "Opção:" @("1", "2", "3", "4", "5", "6", "7")
         switch ($op) {
             "1" { Ligar-EmOrdem $vmrun $vms 60 }
             "2" { Ligar-EmOrdem $vmrun @($vms | Where-Object Ordem -eq 1) 60 }
@@ -2062,8 +2069,13 @@ function Invoke-VMs {
                 }
             }
             "6" { }
+            "7" {
+                $script:VMJanela = -not $script:VMJanela
+                if ($script:VMJanela) { Ok "as próximas VMs vão ligar com a janela do VMware" }
+                else { Ok "as próximas VMs vão ligar em segundo plano" }
+            }
         }
-        if ($op -ne "6") {
+        if ($op -notin "6", "7") {
             Write-Host ""
             Info "estado atualizado:"
         }
