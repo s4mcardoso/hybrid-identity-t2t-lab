@@ -15,4 +15,10 @@ Anotações de revisão das sessões de estudo, uma parte por vez. Cada arquivo 
 | 9 | Validar com evidência, não com tela verde | ⬜ |
 | 10 | Ferramentas do lab que valem saber usar | ⬜ |
 
+## Revisões relâmpago
+
+| Data | Partes | Resultado | Revisar |
+|---|---|---|---|
+| 08/12/2026 | 1 e 2 | 1 completa, 2 incompletas | Explicar por que o `immutableId` é igual (um objeto, dois servidores); o caso dos mais de 30 dias na lixeira |
+
 **Como revisar:** leia uma parte, feche o arquivo e responda as perguntas do fim em voz alta. Volte nas partes antigas depois de alguns dias.

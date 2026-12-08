@@ -92,6 +92,24 @@ Pausar não desfaz nada que já foi apagado. E tem custo: alterações legítima
 
 **Proteção que existe (mas não basta):** o *prevent accidental deletes* do Entra Connect trava o envio quando há mais de 500 exclusões de uma vez (valor padrão). Num cliente grande, ele seguraria o estrago. Num ambiente pequeno, como o lab, ele nunca dispara. Por isso não se confia só nele: qualquer mudança de escopo é feita com o agendador pausado e conferindo o que vai ser exportado antes.
 
+### Cada Entra Connect decide sozinho
+
+Se um usuário da `nexus.lab` vai para uma OU que o `SRV-ADC-Nexus` não sincroniza, mas o `SRV-ADC-Acme` sincroniza:
+
+- **Tenant Origem:** nada muda.
+- **Tenant B:** a conta vai para a lixeira do Entra ID. Se ela já estava casada no ODM, a migração dela falha até a conta voltar.
+
+Cada servidor olha só o próprio escopo. A mesma mudança no AD pode ter efeitos diferentes em cada tenant.
+
+### Quando o usuário volta para o escopo
+
+| Tempo fora | O que acontece |
+|---|---|
+| Até 30 dias | O Entra Connect manda o mesmo `immutableId`, o Entra ID acha a conta na lixeira com essa âncora e **restaura**, com caixa e OneDrive |
+| Mais de 30 dias | A conta já foi apagada para sempre, junto com a caixa e o OneDrive. Volta uma **conta nova e vazia**, com o mesmo `immutableId`. Numa migração, a origem ainda tem os dados: refazer o Match e migrar de novo com *Reset Migration* |
+
+> **Para guardar:** dentro de 30 dias, a âncora traz a conta de volta da lixeira; depois disso, volta uma conta nova e vazia.
+
 ## O Entra Connect precisa de trust para ler outra floresta?
 
 **Não.** Ele usa uma conta de conector para cada floresta e entra em cada uma com a credencial dela. Precisa de:
@@ -128,3 +146,5 @@ O desenho é a primeira coisa que se confere, antes de abrir qualquer ferramenta
 7. Por que pausar o agendador antes de ter certeza da causa?
 8. O Entra Connect da Acme precisou de trust para ler a `nexus.lab`? Para que a trust serviu no lab?
 9. Depois de corrigir um filtro de OU com o agendador pausado, qual ciclo você roda e o que não pode esquecer no fim?
+10. Um usuário sai do escopo só do `SRV-ADC-Nexus`. O que acontece em cada tenant?
+11. Esse usuário volta para o escopo depois de uma semana. E depois de 40 dias. O que muda?
