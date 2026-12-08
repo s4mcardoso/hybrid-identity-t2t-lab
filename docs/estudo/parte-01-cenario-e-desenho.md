@@ -64,7 +64,47 @@ Um analista tira a `nexus.lab` do escopo do `SRV-ADC-Acme`, achando que "a Nexus
    Set-ADSyncScheduler -SyncCycleEnabled $true
    ```
 
+**Ordem para guardar:** estancar, confirmar, corrigir, provar.
+
+### Por que pausar o agendador primeiro
+
+O agendador é um despertador: a cada 30 minutos ele lê o AD e envia as diferenças para a nuvem, sem ninguém aprovar. Pausar é como fechar o registro antes de procurar o furo no cano. Com ele ligado:
+
+- **o estrago cresce:** se mais OUs saírem do escopo, o próximo ciclo apaga mais gente;
+- **a correção sai pela metade:** se o ciclo rodar enquanto você mexe no filtro, ele envia o estado errado;
+- **você perde o controle da hora:** com ele pausado, você decide quando enviar, depois de conferir.
+
+Pausar não desfaz nada que já foi apagado. E tem custo: alterações legítimas também ficam paradas, então a pausa é curta.
+
+> **Para guardar:** pausar não conserta, só impede que piore enquanto você conserta.
+
+### Depois de corrigir o filtro
+
+"Esperar o próximo ciclo automático" não funciona: o agendador está pausado, então ele nunca vai rodar sozinho.
+
+1. Mudou filtro de OU, o ciclo tem que ser completo:
+   ```powershell
+   Start-ADSyncSyncCycle -PolicyType Initial
+   ```
+   O `Delta` olha só o que mudou nos objetos e pode não reavaliar quem voltou para o escopo.
+2. Conferir: contas fora da lixeira, login no Outlook e no Teams funcionando, nenhuma exclusão nova no export, **nos dois tenants**.
+3. Religar o agendador. Esquecer isso é erro clássico: dias depois, contas novas "não aparecem na nuvem".
+
 **Proteção que existe (mas não basta):** o *prevent accidental deletes* do Entra Connect trava o envio quando há mais de 500 exclusões de uma vez (valor padrão). Num cliente grande, ele seguraria o estrago. Num ambiente pequeno, como o lab, ele nunca dispara. Por isso não se confia só nele: qualquer mudança de escopo é feita com o agendador pausado e conferindo o que vai ser exportado antes.
+
+## O Entra Connect precisa de trust para ler outra floresta?
+
+**Não.** Ele usa uma conta de conector para cada floresta e entra em cada uma com a credencial dela. Precisa de:
+
+- **DNS** para achar o DC da outra floresta;
+- **rede** até o DC (LDAP 389, Kerberos 88, DNS 53, RPC);
+- **a conta do conector** naquela floresta, com permissão de leitura (e mais, se usar writeback).
+
+**Analogia:** o Entra Connect é um entregador com um crachá de cada prédio. A trust é um acordo entre os prédios para que um funcionário de um entre no outro com o crachá de origem.
+
+**A prova no lab:** os dois Entra Connect já sincronizavam desde a montagem. A trust só foi criada na Fase 9, para o SID History: a Quest grava o SID antigo sem trust, mas, para o usuário migrado usar esse SID nos recursos da Acme, a Acme precisa confiar na Nexus.
+
+> **Para guardar:** Entra Connect lê florestas com contas; trust serve para pessoas de uma floresta usarem recursos da outra.
 
 ## Por que o desenho importa num cliente real
 
@@ -85,3 +125,6 @@ O desenho é a primeira coisa que se confere, antes de abrir qualquer ferramenta
 4. Por que o *prevent accidental deletes* não protegeria o lab?
 5. O que acontece com a floresta `nexus.lab` no fim do carve-out?
 6. Qual produto da Quest migra uma caixa de correio? E um grupo do AD?
+7. Por que pausar o agendador antes de ter certeza da causa?
+8. O Entra Connect da Acme precisou de trust para ler a `nexus.lab`? Para que a trust serviu no lab?
+9. Depois de corrigir um filtro de OU com o agendador pausado, qual ciclo você roda e o que não pode esquecer no fim?
