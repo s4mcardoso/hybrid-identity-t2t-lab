@@ -2,7 +2,7 @@
 
 Anotações de revisão da sessão de estudo. Leia, feche o arquivo e tente responder as perguntas do fim sem olhar.
 
-> **Status:** em estudo. Este arquivo vai sendo completado durante a parte.
+> **Status:** estudada. Ponto para revisar: reação a incidente (a ordem do que fazer num chamado grave).
 
 ## O conceito
 
@@ -106,6 +106,17 @@ Quando a chave forte não existe, não se pula direto para a mais fraca: desce-s
 
 > **Para guardar:** quando o erro expõe dado de alguém, o primeiro passo é avisar, não consertar.
 
+### E se você descobrir antes dos usuários?
+
+Se a conferência das 7h mostra o erro antes de qualquer pessoa entrar, a ordem é a mesma, mas **existe uma janela para evitar** que alguém veja:
+
+1. **Avisar e estancar quase juntos:** avisar o superior e já pausar as tarefas do lote.
+2. **Chegar com uma proposta, não só com o problema:** "sugiro segurar o acesso da Ana do Comercial ao tenant novo até limparmos a caixa, e revisar os outros pares do lote antes das 8h". O cliente aprova.
+
+Por que avisar mesmo sem ninguém ter visto: os dados já estão na conta errada, quem avalia o incidente é o cliente, as decisões seguintes são dele, e esconder destrói a confiança no projeto.
+
+> **Para guardar:** o analista avisa o problema; o arquiteto avisa o problema com a proposta de solução.
+
 ### Como se corrige na prática
 
 Não existe "desfazer" no ODM: ele copia, mas não apaga no destino. A correção tem quatro frentes.
@@ -139,3 +150,4 @@ Por fim, provar: as duas caixas conferidas pelo kit de validação e um relatór
 8. Um usuário está vendo e-mails de outra pessoa depois da migração. Qual é o primeiro passo, e por que não é consertar?
 9. Como se desfaz um Match errado no ODM, e como se casa de novo?
 10. O ODM migrou conteúdo para a caixa errada. Por que ele não resolve sozinho, e quem limpa?
+11. Você achou o erro às 7h, antes dos usuários entrarem. O que muda na sua reação?
