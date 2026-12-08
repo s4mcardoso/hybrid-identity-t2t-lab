@@ -44,6 +44,22 @@ Na primeira sincronização de um objeto:
 
 A diferença que importa: o `objectGUID` é travado; o `ms-DS-ConsistencyGuid` é gravável e pode ser copiado de um objeto para outro. Completando a analogia: o `objectGUID` é o número gravado no motor; o `ms-DS-ConsistencyGuid` é o chassi no documento. Se o carro trocar de motor, o documento continua com o chassi antigo e o Detran segue reconhecendo o carro.
 
+**Mais sobre o `objectGUID`:** é o RG interno que o AD dá para cada objeto na criação. Número de 128 bits, único no mundo, que ninguém consegue escrever. Não muda se a pessoa trocar de nome, UPN, OU ou até de domínio dentro da mesma floresta. O AD usa ele para si mesmo (replicação entre DCs, membros de grupos, gerentes). Só muda quando o objeto é criado de novo: conta apagada e recriada, ou migrada para outra floresta.
+
+**Por que não bastava o `objectGUID`:**
+1. No começo, a âncora era o `objectGUID`, e funcionava enquanto a conta ficava na mesma floresta.
+2. Quando as empresas começaram a juntar ou separar florestas, o usuário ganhava `objectGUID` novo na floresta nova, e o Entra Connect criava outra conta na nuvem. A antiga ficava órfã, com a caixa e o OneDrive.
+3. O `objectGUID` não podia virar gravável, porque o próprio AD depende dele.
+4. A saída foi um segundo atributo, gravável, só para a identidade externa: o `ms-DS-ConsistencyGuid`, padrão do Entra Connect desde por volta de 2017.
+
+| | `objectGUID` | `ms-DS-ConsistencyGuid` |
+|---|---|---|
+| Para quem serve | O AD, internamente | O Entra Connect e ferramentas de migração |
+| Gravável | Não | Sim |
+| Sobrevive a migração entre florestas | Não | Sim, se a ferramenta copiar |
+
+> **Para guardar:** o `objectGUID` é do AD, para o AD. O `ms-DS-ConsistencyGuid` existe porque a identidade na nuvem precisa sobreviver a uma troca de floresta.
+
 Para ver os dois (no lab, também no Attribute Editor, print `01-attribute-editor`):
 
 ```powershell
@@ -210,3 +226,4 @@ Por fim, provar: as duas caixas conferidas pelo kit de validação e um relatór
 13. Se cada Entra Connect usasse uma âncora diferente, a sincronização quebraria? O que quebraria?
 14. Quem preenche o `objectGUID` e quem preenche o `ms-DS-ConsistencyGuid`? O que o Entra Connect faz se o segundo já estiver preenchido?
 15. A conta do João foi criada duas vezes, uma em cada AD. O `immutableId` seria igual? E se ela tivesse sido migrada de um AD para o outro?
+16. Quando o `objectGUID` muda? Por que a Microsoft não deixou ele gravável e criou o uso do `ms-DS-ConsistencyGuid`?
