@@ -1977,18 +1977,60 @@ function Listar-VMs([string]$Vmrun) {
     return @($lista | Sort-Object Ordem, Nome)
 }
 
-function Mostrar-VMs($vms) {
-    Etapa "VMs encontradas"
+# histórico das ações, gravado em logs\vm-historico.log (aparece também nas próximas execuções)
+function Arq-HistoricoVM { return (Join-Path (Join-Path $script:Raiz "logs") "vm-historico.log") }
+function Registrar-VM([string]$Texto) {
+    if ($script:Simular) { $Texto = "[simulação] $Texto" }
+    $linha = "{0}  {1}" -f (Get-Date -Format "dd/MM HH:mm"), $Texto
+    try { Add-Content -Path (Arq-HistoricoVM) -Value $linha -Encoding UTF8 } catch { }
+}
+function Duracao([datetime]$Inicio) {
+    $t = (Get-Date) - $Inicio
+    if ($t.TotalMinutes -ge 1) { return ("{0} min {1} s" -f [int][math]::Floor($t.TotalMinutes), $t.Seconds) }
+    return ("{0} s" -f [int]$t.TotalSeconds)
+}
+function Zerar-Contagem { $script:VMRes = @{ Ok = 0; Falha = 0; Pulada = 0 } }
+function Texto-Contagem([string]$Verbo) {
+    $r = $script:VMRes
+    return ("{0} {1}, {2} já estavam assim, {3} falha(s)" -f $r.Ok, $Verbo, $r.Pulada, $r.Falha)
+}
+
+function IP-VM([string]$Vmrun, $vm) {
+    if ($vm.Estado -ne "Ligada") { return "-" }
+    $r = Rodar-Vmrun $Vmrun @("-T", "ws", "getGuestIPAddress", $vm.Caminho)
+    if ($r.Ok -and $r.Saida -match '^\d+\.\d+\.\d+\.\d+$') { return $r.Saida }
+    return "subindo"
+}
+
+function Painel-VMs([string]$Vmrun, $vms) {
+    Clear-Host
+    Titulo "VMs DO LAB" "liga, reinicia e desliga as VMs do VMware Workstation na ordem certa"
+    Write-Host ("   {0}  {1,-22} {2,-24} {3,-10} {4,-16} {5,7}" -f "#", "VM", "Papel", "Estado", "IP", "RAM") -ForegroundColor DarkGray
     foreach ($v in $vms) {
         $cor = switch ($v.Estado) { "Ligada" { "Green" } "Suspensa" { "Yellow" } default { "Gray" } }
         $ram = if ($v.MemMB) { "{0:N1} GB" -f ($v.MemMB / 1024) } else { "-" }
         $ordem = if ($v.Ordem -eq 9) { "-" } else { "$($v.Ordem)" }
-        Write-Host ("   {0}  {1,-24} {2,-25} {3,-10} {4,7}" -f $ordem, $v.Nome, $v.Papel, $v.Estado, $ram) -ForegroundColor $cor
+        $ip = IP-VM $Vmrun $v
+        Write-Host ("   {0}  {1,-22} {2,-24} {3,-10} {4,-16} {5,7}" -f $ordem, $v.Nome, $v.Papel, $v.Estado, $ip, $ram) -ForegroundColor $cor
     }
+    $lig = @($vms | Where-Object Estado -eq "Ligada")
+    $ramLig = ($lig | Measure-Object MemMB -Sum).Sum
+    $livre = try { [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024) } catch { 0 }
+    Write-Host ""
+    Write-Host ("   Ligadas: {0} de {1}   ·   RAM das ligadas: {2:N1} GB   ·   RAM livre no PC: {3:N1} GB" -f $lig.Count, $vms.Count, ($ramLig / 1024), ($livre / 1024)) -ForegroundColor White
+    $modo = if ($script:VMJanela) { "com a janela do VMware" } else { "em segundo plano" }
+    Write-Host "   Modo de ligar: $modo   ·   IP 'subindo' = VM ligada, Windows ainda sem VMware Tools respondendo" -ForegroundColor DarkGray
     $susp = @($vms | Where-Object Estado -eq "Suspensa")
-    if ($susp.Count) { Aviso ("suspensa(s): {0}. Ao retomar, a hora volta atrasada: confira com w32tm /query /status e corrija com w32tm /resync antes de usar o AD." -f (($susp.Nome) -join ", ")) }
+    if ($susp.Count) { Aviso ("suspensa(s): {0}. Ao retomar, a hora volta atrasada: confira com w32tm /query /status antes de usar o AD." -f (($susp.Nome) -join ", ")) }
     $trv = @($vms | Where-Object Trava)
     if ($trv.Count) { Aviso ("trava (.lck) de uma execução anterior em: {0}. Se não ligar, feche o VMware e apague a pasta .lck da VM." -f (($trv.Nome) -join ", ")) }
+
+    Write-Host ""
+    Write-Host "   ÚLTIMAS AÇÕES" -ForegroundColor DarkCyan
+    $hist = @()
+    if (Test-Path (Arq-HistoricoVM)) { $hist = @(Get-Content (Arq-HistoricoVM) -Encoding UTF8 -Tail 6) }
+    if ($hist.Count) { foreach ($h in $hist) { Write-Host "     $h" -ForegroundColor Gray } }
+    else { Write-Host "     (nenhuma ainda)" -ForegroundColor DarkGray }
 }
 
 # confere a RAM livre do PC antes de ligar
@@ -2018,16 +2060,19 @@ function Esperar-Windows([string]$Vmrun, $vm) {
 }
 
 function Ligar-VM([string]$Vmrun, $vm) {
-    if ($vm.Estado -eq "Ligada") { Info "$($vm.Nome) já estava ligada: pulei"; return $false }
+    if ($vm.Estado -eq "Ligada") { Info "$($vm.Nome) já estava ligada: pulei"; $script:VMRes.Pulada++; return $false }
     $modo = if ($script:VMJanela) { "gui" } else { "nogui" }
     $acao = if ($vm.Estado -eq "Suspensa") { "retomaria" } else { "ligaria" }
     $r = Mudar "$acao $($vm.Nome)" { Rodar-Vmrun $Vmrun @("-T", "ws", "start", $vm.Caminho, $modo) }
     if ($null -eq $r) { return $false }
     if (-not $r.Ok) {
+        $script:VMRes.Falha++
+        Registrar-VM "falha ao ligar $($vm.Nome): $($r.Saida)"
         Falha "$($vm.Nome): $($r.Saida)"
         if ($r.Saida -match 'lock|in use|em uso') { Info "parece trava (.lck): feche o VMware e apague a pasta .lck da VM." }
         return $false
     }
+    $script:VMRes.Ok++
     $onde = if ($script:VMJanela) { "" } else { " em segundo plano" }
     if ($vm.Estado -eq "Suspensa") { Ok "$($vm.Nome) retomada$onde"; Aviso "$($vm.Nome) voltou de suspensão: confira a hora com w32tm antes de usar o AD." }
     else { Ok "$($vm.Nome) ligando$onde" }
@@ -2035,16 +2080,17 @@ function Ligar-VM([string]$Vmrun, $vm) {
 }
 
 function Desligar-VM([string]$Vmrun, $vm) {
-    if ($vm.Estado -ne "Ligada") { return }
+    if ($vm.Estado -ne "Ligada") { $script:VMRes.Pulada++; return }
     $r = Mudar "desligaria $($vm.Nome) pelo Windows" { Rodar-Vmrun $Vmrun @("-T", "ws", "stop", $vm.Caminho, "soft") }
     if ($null -eq $r) { return }
-    if ($r.Ok) { Ok "$($vm.Nome) desligada"; return }
+    if ($r.Ok) { Ok "$($vm.Nome) desligada"; $script:VMRes.Ok++; return }
     Falha "$($vm.Nome): não desligou pelo Windows ($($r.Saida))"
     Info "isso acontece quando o VMware Tools não responde. Desligar à força é como tirar da tomada."
     if (Confirmar "Desligar $($vm.Nome) à força?") {
         $r2 = Rodar-Vmrun $Vmrun @("-T", "ws", "stop", $vm.Caminho, "hard")
-        if ($r2.Ok) { Ok "$($vm.Nome) desligada à força" } else { Falha "$($vm.Nome): $($r2.Saida)" }
-    }
+        if ($r2.Ok) { Ok "$($vm.Nome) desligada à força"; $script:VMRes.Ok++; Registrar-VM "$($vm.Nome) desligada à força (o Windows não respondeu)" }
+        else { Falha "$($vm.Nome): $($r2.Saida)"; $script:VMRes.Falha++; Registrar-VM "falha ao desligar $($vm.Nome): $($r2.Saida)" }
+    } else { $script:VMRes.Falha++ }
 }
 
 function Ligar-EmOrdem([string]$Vmrun, $vms) {
@@ -2105,14 +2151,54 @@ function Escolher-VMs($vms, [string]$Titulo, [switch]$SoLigadas) {
     return @($base | Where-Object { $esc.Caminho -contains $_.Caminho })
 }
 
+# snapshots: tira de todas ou das escolhidas, de preferência desligadas
+function Snapshot-VMs([string]$Vmrun, $alvo) {
+    $padrao = "{0} - " -f (Get-Date -Format "yyyy-MM-dd")
+    $nome = Pergunta "Nome do snapshot (ex.: ${padrao}antes dos grupos no AD):"
+    if (-not $nome) { Info "sem nome, nada foi feito."; return }
+    $lig = @($alvo | Where-Object Estado -eq "Ligada")
+    $religar = $false
+    if ($lig.Count) {
+        Aviso ("{0} VM(s) ligada(s). Com a VM ligada, o snapshot salva também a memória: leva minutos e o vmrun não mostra progresso." -f $lig.Count)
+        Info "desligado é mais rápido (segundos) e deixa as VMs consistentes entre si."
+        if (Confirmar "Desligar na ordem certa antes do snapshot?") {
+            Desligar-EmOrdem $Vmrun $lig
+            Esperar-Desligadas $Vmrun $lig
+            $religar = Confirmar "Ligar de novo na ordem do lab depois do snapshot?"
+        }
+    }
+    Etapa "Snapshot '$nome'"
+    foreach ($vm in $alvo) {
+        $r = Mudar "tiraria o snapshot de $($vm.Nome)" { Rodar-Vmrun $Vmrun @("-T", "ws", "snapshot", $vm.Caminho, $nome) }
+        if ($null -eq $r) { continue }
+        if ($r.Ok) { Ok "$($vm.Nome)"; $script:VMRes.Ok++ } else { Falha "$($vm.Nome): $($r.Saida)"; $script:VMRes.Falha++ }
+    }
+    Registrar-VM ("snapshot '{0}': {1}" -f $nome, (Texto-Contagem "criado(s)"))
+    if ($religar) {
+        $caminhos = @($alvo.Caminho)
+        Ligar-EmOrdem $Vmrun @(Listar-VMs $Vmrun | Where-Object { $caminhos -contains $_.Caminho })
+    }
+}
+
+function Ver-Snapshots([string]$Vmrun, $vms) {
+    $ErrorActionPreference = "Continue"
+    Etapa "Snapshots de cada VM"
+    foreach ($vm in $vms) {
+        $linhas = @((& $Vmrun -T ws listSnapshots $vm.Caminho 2>$null) | Select-Object -Skip 1)
+        Write-Host ("   {0}  ({1})" -f $vm.Nome, $linhas.Count) -ForegroundColor White
+        if ($linhas.Count) { foreach ($l in $linhas) { Write-Host "      · $l" -ForegroundColor Gray } }
+        else { Write-Host "      (nenhum)" -ForegroundColor DarkGray }
+    }
+    Info "para voltar um snapshot, volte todas as VMs para o mesmo ponto, pelo VMware. Os tenants não voltam junto."
+}
+
 function Invoke-VMs {
-    Titulo "VMs DO LAB" "liga, reinicia e desliga as VMs do VMware Workstation na ordem certa"
     $vmrun = Achar-Vmrun
     if ($null -eq $script:VMJanela) { $script:VMJanela = $false }
-    Campo "vmrun" $vmrun
     while ($true) {
         $vms = @(Listar-VMs $vmrun)
         if (-not $vms.Count) {
+            Titulo "VMs DO LAB" "liga, reinicia e desliga as VMs do VMware Workstation na ordem certa"
             Aviso "não achei VMs na biblioteca do VMware Workstation."
             $p = Pergunta "Pasta onde ficam as VMs (ex.: D:\VMs), ou Enter para voltar:"
             if (-not $p) { Encerrar "Voltando." }
@@ -2121,68 +2207,92 @@ function Invoke-VMs {
             continue
         }
         $lote = @($vms | Where-Object Ordem -ne 9)
-        Mostrar-VMs $vms
+        Painel-VMs $vmrun $vms
         Write-Host ""
-        Info "ordem: 1 DCs · 2 Entra Connect · 3 agentes do ODM · 4 outras. O papel vem do nome da VM."
-        $txtJanela = if ($script:VMJanela) { "com a janela do VMware" } else { "em segundo plano (para ver, abra a VM na biblioteca do VMware)" }
-        Info "modo de ligar: $txtJanela"
+        Write-Host "   LIGAR       " -ForegroundColor DarkCyan -NoNewline
+        Write-Host "[1] tudo na ordem   [2] só os DCs   [3] escolher   [4] todas de uma vez" -ForegroundColor Cyan
+        Write-Host "   REINICIAR   " -ForegroundColor DarkCyan -NoNewline
+        Write-Host "[5] tudo na ordem   [6] escolher" -ForegroundColor Cyan
+        Write-Host "   DESLIGAR    " -ForegroundColor DarkCyan -NoNewline
+        Write-Host "[7] tudo na ordem   [8] escolher" -ForegroundColor Cyan
+        Write-Host "   SNAPSHOT    " -ForegroundColor DarkCyan -NoNewline
+        Write-Host "[9] tirar           [V] ver os snapshots" -ForegroundColor Cyan
+        Write-Host "               " -NoNewline
+        Write-Host "[J] janela ou segundo plano   [A] atualizar   [0] voltar ao toolkit" -ForegroundColor DarkGray
         Write-Host ""
-        Write-Host "   LIGAR" -ForegroundColor DarkCyan
-        Write-Host "     [1]  Tudo na ordem do lab           " -ForegroundColor Cyan -NoNewline; Write-Host "DCs primeiro, espera o AD subir, depois o resto" -ForegroundColor Gray
-        Write-Host "     [2]  Só os DCs                      " -ForegroundColor Cyan -NoNewline; Write-Host "para trabalhar só no AD" -ForegroundColor Gray
-        Write-Host "     [3]  Escolher quais                 " -ForegroundColor Cyan -NoNewline; Write-Host "as escolhidas, também na ordem do lab" -ForegroundColor Gray
-        Write-Host "     [4]  Todas de uma vez               " -ForegroundColor Cyan -NoNewline; Write-Host "sem esperar os DCs (mais rápido, pode atrasar logins)" -ForegroundColor Gray
-        Write-Host "   REINICIAR" -ForegroundColor DarkCyan
-        Write-Host "     [5]  Tudo na ordem certa            " -ForegroundColor Cyan -NoNewline; Write-Host "desliga membros e DCs, depois liga na ordem do lab" -ForegroundColor Gray
-        Write-Host "     [6]  Escolher quais                 " -ForegroundColor Cyan -NoNewline; Write-Host "só as escolhidas, também na ordem certa" -ForegroundColor Gray
-        Write-Host "   DESLIGAR" -ForegroundColor DarkCyan
-        Write-Host "     [7]  Tudo na ordem certa            " -ForegroundColor Cyan -NoNewline; Write-Host "membros primeiro, DCs por último" -ForegroundColor Gray
-        Write-Host "     [8]  Escolher quais                 " -ForegroundColor Cyan -NoNewline; Write-Host "só as escolhidas, membros antes dos DCs" -ForegroundColor Gray
-        Write-Host ""
-        Write-Host "     [J]  Trocar o modo de ligar   [A]  Atualizar a lista   [0]  Voltar" -ForegroundColor Cyan
-        $op = Ler-Opcao "Opção:" @("1", "2", "3", "4", "5", "6", "7", "8", "J", "A")
+        Info "ordem do lab: 1 DCs · 2 Entra Connect · 3 agentes do ODM · 4 outras (pelo nome da VM)."
+        $op = Ler-Opcao "Opção:" @("1", "2", "3", "4", "5", "6", "7", "8", "9", "V", "J", "A")
+        if ($op -eq "A") { continue }
+        if ($op -eq "J") { $script:VMJanela = -not $script:VMJanela; continue }
+
+        Zerar-Contagem
+        $inicio = Get-Date
+        $registro = $null
         switch ($op) {
-            "1" { Ligar-EmOrdem $vmrun $lote }
-            "2" { Ligar-EmOrdem $vmrun @($lote | Where-Object Ordem -eq 1) }
-            "3" { $sel = @(Escolher-VMs $vms "Escolha as VMs para ligar"); if ($sel.Count) { Ligar-EmOrdem $vmrun $sel } }
+            "1" { Ligar-EmOrdem $vmrun $lote; $registro = "ligar tudo na ordem: " + (Texto-Contagem "ligada(s)") }
+            "2" { Ligar-EmOrdem $vmrun @($lote | Where-Object Ordem -eq 1); $registro = "ligar só os DCs: " + (Texto-Contagem "ligado(s)") }
+            "3" {
+                $sel = @(Escolher-VMs $vms "Escolha as VMs para ligar")
+                if ($sel.Count) { Ligar-EmOrdem $vmrun $sel; $registro = ("ligar {0}: {1}" -f (($sel.Nome) -join ", "), (Texto-Contagem "ligada(s)")) }
+            }
             "4" {
                 if (Conferir-Memoria $lote) {
                     Etapa "Ligando todas"
                     foreach ($vm in $lote) { Ligar-VM $vmrun $vm | Out-Null }
+                    $registro = "ligar todas de uma vez: " + (Texto-Contagem "ligada(s)")
                 }
             }
             "5" {
                 $lig = @($lote | Where-Object Estado -eq "Ligada")
-                if (-not (Confirmar ("Reiniciar o lab? Desliga {0} VM(s) e liga as {1} na ordem." -f $lig.Count, $lote.Count))) { break }
-                Desligar-EmOrdem $vmrun $lote
-                Esperar-Desligadas $vmrun $lig
-                Ligar-EmOrdem $vmrun @(Listar-VMs $vmrun | Where-Object Ordem -ne 9)
+                if (Confirmar ("Reiniciar o lab? Desliga {0} VM(s) e liga as {1} na ordem." -f $lig.Count, $lote.Count)) {
+                    Desligar-EmOrdem $vmrun $lote
+                    Esperar-Desligadas $vmrun $lig
+                    Zerar-Contagem
+                    Ligar-EmOrdem $vmrun @(Listar-VMs $vmrun | Where-Object Ordem -ne 9)
+                    $registro = "reiniciar o lab: " + (Texto-Contagem "religada(s)")
+                }
             }
             "6" {
                 $sel = @(Escolher-VMs $vms "Escolha as VMs para reiniciar" -SoLigadas)
-                if (-not $sel.Count) { break }
-                if (@($sel | Where-Object Ordem -eq 1).Count) { Aviso "um DC na lista: enquanto ele reinicia, os servidores do domínio dele perdem o AD por alguns minutos." }
-                if (-not (Confirmar ("Reiniciar {0} VM(s)?" -f $sel.Count))) { break }
-                Desligar-EmOrdem $vmrun $sel
-                Esperar-Desligadas $vmrun $sel
-                $caminhos = @($sel.Caminho)
-                Ligar-EmOrdem $vmrun @(Listar-VMs $vmrun | Where-Object { $caminhos -contains $_.Caminho })
+                if ($sel.Count) {
+                    if (@($sel | Where-Object Ordem -eq 1).Count) { Aviso "um DC na lista: enquanto ele reinicia, os servidores do domínio dele perdem o AD por alguns minutos." }
+                    if (Confirmar ("Reiniciar {0} VM(s)?" -f $sel.Count)) {
+                        Desligar-EmOrdem $vmrun $sel
+                        Esperar-Desligadas $vmrun $sel
+                        Zerar-Contagem
+                        $caminhos = @($sel.Caminho)
+                        Ligar-EmOrdem $vmrun @(Listar-VMs $vmrun | Where-Object { $caminhos -contains $_.Caminho })
+                        $registro = ("reiniciar {0}: {1}" -f (($sel.Nome) -join ", "), (Texto-Contagem "religada(s)"))
+                    }
+                }
             }
             "7" {
                 $lig = @($vms | Where-Object Estado -eq "Ligada")
-                if (-not $lig.Count) { Info "nenhuma VM ligada."; break }
-                if (Confirmar ("Desligar {0} VM(s) pelo Windows?" -f $lig.Count)) { Desligar-EmOrdem $vmrun $lig }
+                if (-not $lig.Count) { Info "nenhuma VM ligada." }
+                elseif (Confirmar ("Desligar {0} VM(s) pelo Windows?" -f $lig.Count)) {
+                    Desligar-EmOrdem $vmrun $lig
+                    $registro = "desligar tudo na ordem: " + (Texto-Contagem "desligada(s)")
+                }
             }
             "8" {
                 $sel = @(Escolher-VMs $vms "Escolha as VMs para desligar" -SoLigadas)
-                if ($sel.Count -and (Confirmar ("Desligar {0} VM(s) pelo Windows?" -f $sel.Count))) { Desligar-EmOrdem $vmrun $sel }
+                if ($sel.Count -and (Confirmar ("Desligar {0} VM(s) pelo Windows?" -f $sel.Count))) {
+                    Desligar-EmOrdem $vmrun $sel
+                    $registro = ("desligar {0}: {1}" -f (($sel.Nome) -join ", "), (Texto-Contagem "desligada(s)"))
+                }
             }
-            "J" {
-                $script:VMJanela = -not $script:VMJanela
-                if ($script:VMJanela) { Ok "as próximas VMs vão ligar com a janela do VMware" } else { Ok "as próximas VMs vão ligar em segundo plano" }
+            "9" {
+                Write-Host ""
+                Write-Host "     [1]  Todas do lab   [2]  Escolher quais   [0]  Voltar" -ForegroundColor Cyan
+                $q = Pergunta "Opção:"
+                $alvo = switch ($q) { "1" { $lote } "2" { @(Escolher-VMs $vms "Escolha as VMs para o snapshot") } default { @() } }
+                if (@($alvo).Count) { Snapshot-VMs $vmrun @($alvo) }
             }
-            "A" { }
+            "V" { Ver-Snapshots $vmrun $vms }
         }
+        if ($registro) { Registrar-VM ("{0} ({1})" -f $registro, (Duracao $inicio)) }
+        Write-Host ""
+        Pergunta "Enter para voltar ao painel:" | Out-Null
     }
 }
 
