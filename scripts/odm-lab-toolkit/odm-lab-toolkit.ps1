@@ -16,7 +16,7 @@
         [6]  Diagnóstico BAP             metadados que a BAP devolve para um ambiente, com JSON (só leitura)
       POPULAR O LAB
         [7]  Usuários de teste           criar e remover em lote (cloud-only)
-        [8]  Grupos e Teams do piloto    Team, grupo do Microsoft 365 e grupo de segurança
+        [8]  Grupos e Teams do piloto    Team (canais padrão e privado), grupo M365 e SG
         [12] Objetos do Exchange         lista, grupo com e-mail, contato, caixa compartilhada e sala
       SENHAS
         [9]  Nuvem                       todas as contas de nuvem, com nível de risco e alerta
@@ -1558,13 +1558,13 @@ function Invoke-SenhasAD {
 # ##################################################################################
 
 function Invoke-GruposTeams {
-    Titulo "GRUPOS E TEAMS DO PILOTO" "Team privado, grupo do Microsoft 365 sem Team e grupo de segurança"
+    Titulo "GRUPOS E TEAMS DO PILOTO" "Team com canal padrão e privado, grupo do Microsoft 365 sem Team e grupo de segurança"
     $t = @(Escolher-Tenants -Unico)[0]
     $r = Pergunta ("Membros (Enter = {0}):" -f ($script:Membros -join ","))
     $membros = if ($r) { @($r -split '\s*,\s*' | Where-Object { $_ }) } else { @($script:Membros) }
     $nomes = [ordered]@{ Team = $script:NomeTeam; M365 = $script:NomeM365; SG = $script:NomeSG }
 
-    $c = Conectar-Tenant $t @("Team.Create", "TeamMember.ReadWrite.All", "ChannelMessage.Send", "Files.ReadWrite.All", "Group.ReadWrite.All", "User.Read.All")
+    $c = Conectar-Tenant $t @("Team.Create", "TeamMember.ReadWrite.All", "Channel.Create", "ChannelMember.ReadWrite.All", "ChannelMessage.Send", "Files.ReadWrite.All", "Group.ReadWrite.All", "User.Read.All")
 
     Etapa "Membros"
     $ids = [ordered]@{}
@@ -1657,27 +1657,86 @@ function Grupos-Team([string]$Nome, $Ids, [string]$MeuId) {
     }
     if (-not $script:Simular) { Ok "membros do Team conferidos" }
 
-    $canal = Graph GET "v1.0/teams/$teamId/primaryChannel"
-    if ($novo -or (Confirmar "Postar outra mensagem de teste no canal '$($canal.displayName)'?")) {
-        Mudar "postaria a mensagem de teste" {
-            Graph POST "v1.0/teams/$teamId/channels/$($canal.id)/messages" @{
-                body = @{ contentType = "html"; content = "Teste de migracao do Teams. Se voce esta lendo isto no tenant de destino, a mensagem migrou." }
-            } | Out-Null
-        } | Out-Null
-        if (-not $script:Simular) { Ok "mensagem postada" }
+    # canal Geral: mensagem com resposta e arquivo
+    $geral = Graph GET "v1.0/teams/$teamId/primaryChannel"
+    if ($novo -or (Confirmar "Postar outra conversa de teste no canal '$($geral.displayName)'?")) {
+        Canal-Conversa $teamId $geral "Teste de migracao do Teams (canal Geral). Se voce esta lendo isto no destino, a mensagem migrou."
+    }
+    Canal-Arquivo $teamId $geral "Teste-Teams.txt"
+
+    # canal padrão extra: o ODM precisa criar canais além do Geral
+    $padrao = Canal-Garantir $teamId "Projetos" "standard" $null
+    if ($padrao) {
+        if ($padrao.Novo) { Canal-Conversa $teamId $padrao "Teste de migracao do canal padrao Projetos." }
+        Canal-Arquivo $teamId $padrao "Teste-Projetos.txt"
     }
 
-    # a pasta do SharePoint do canal pode levar alguns segundos para existir
-    $pasta = $null
-    for ($i = 0; $i -lt 12 -and -not $pasta; $i++) {
-        try { $pasta = Graph GET "v1.0/teams/$teamId/channels/$($canal.id)/filesFolder" -Tentativas 1 } catch { Start-Sleep -Seconds 10 }
+    # canal privado: tem site do SharePoint próprio e membros próprios
+    $primeiro = @($Ids.Keys)[0]
+    $privado = Canal-Garantir $teamId "Privado" "private" @{ Dono = $MeuId; Membro = $Ids[$primeiro]; Upn = $primeiro }
+    if ($privado) {
+        if ($privado.Novo) { Canal-Conversa $teamId $privado "Teste de migracao do canal privado. So o dono e $primeiro deveriam ver isto." }
+        Canal-Arquivo $teamId $privado "Teste-Privado.txt"
     }
-    if (-not $pasta) { Aviso "a pasta de arquivos do canal ainda não existe. Abra a aba Arquivos no Teams e rode de novo."; return }
-    $texto = "Arquivo de teste do Team $Nome. Criado em $(Get-Date -Format 'dd/MM/yyyy HH:mm')."
-    Mudar "enviaria Teste-Teams.txt para a aba Arquivos" {
-        Graph PUT "v1.0/drives/$($pasta.parentReference.driveId)/items/$($pasta.id):/Teste-Teams.txt:/content" $texto "text/plain" | Out-Null
-    } | Out-Null
-    if (-not $script:Simular) { Ok "arquivo Teste-Teams.txt na aba Arquivos" }
+}
+
+function Canal-Garantir([string]$TeamId, [string]$Nome, [string]$Tipo, $Membros) {
+    $f = Url "displayName eq '$Nome'"
+    $c = @((Graph GET "v1.0/teams/$TeamId/channels?`$filter=$f").value)[0]
+    if ($c) {
+        Ok "canal '$Nome' ($Tipo) já existe"
+        $c | Add-Member -NotePropertyName Novo -NotePropertyValue $false -Force
+        return $c
+    }
+    $corpo = @{ displayName = $Nome; description = "Canal de teste do piloto ($Tipo)"; membershipType = $Tipo }
+    if ($Tipo -eq "private") {
+        $corpo.members = @(@{
+            "@odata.type"     = "#microsoft.graph.aadUserConversationMember"
+            roles             = @("owner")
+            "user@odata.bind" = "https://graph.microsoft.com/v1.0/users('$($Membros.Dono)')"
+        })
+    }
+    $c = Mudar "criaria o canal $Tipo '$Nome'" { Graph POST "v1.0/teams/$TeamId/channels" $corpo }
+    if (-not $c) { return $null }
+    Ok "canal '$Nome' ($Tipo) criado"
+    if ($Tipo -eq "private" -and $Membros.Membro) {
+        try {
+            Graph POST "v1.0/teams/$TeamId/channels/$($c.id)/members" @{
+                "@odata.type"     = "#microsoft.graph.aadUserConversationMember"
+                roles             = @()
+                "user@odata.bind" = "https://graph.microsoft.com/v1.0/users('$($Membros.Membro)')"
+            } | Out-Null
+            Ok "$($Membros.Upn) adicionado ao canal privado (os outros membros do Team ficam de fora)"
+        } catch { Aviso "não consegui pôr $($Membros.Upn) no canal privado: $($_.Exception.Message)" }
+    }
+    $c | Add-Member -NotePropertyName Novo -NotePropertyValue $true -Force
+    return $c
+}
+
+function Canal-Conversa([string]$TeamId, $Canal, [string]$Texto) {
+    $m = Mudar "postaria uma mensagem com resposta no canal '$($Canal.displayName)'" {
+        Graph POST "v1.0/teams/$TeamId/channels/$($Canal.id)/messages" @{ body = @{ contentType = "html"; content = $Texto } }
+    }
+    if (-not $m) { return }
+    try {
+        Graph POST "v1.0/teams/$TeamId/channels/$($Canal.id)/messages/$($m.id)/replies" @{
+            body = @{ contentType = "html"; content = "Resposta de teste: confira se continua na mesma conversa no destino." }
+        } | Out-Null
+        Ok "conversa com resposta postada em '$($Canal.displayName)'"
+    } catch { Aviso "mensagem postada em '$($Canal.displayName)', mas a resposta falhou: $($_.Exception.Message)" }
+}
+
+function Canal-Arquivo([string]$TeamId, $Canal, [string]$Arquivo) {
+    if ($script:Simular) { Sim "enviaria $Arquivo para a aba Arquivos de '$($Canal.displayName)'"; return }
+    # a pasta do SharePoint do canal pode levar um tempo para existir (no privado, o site é criado na hora)
+    $pasta = $null
+    for ($i = 0; $i -lt 18 -and -not $pasta; $i++) {
+        try { $pasta = Graph GET "v1.0/teams/$TeamId/channels/$($Canal.id)/filesFolder" -Tentativas 1 } catch { Start-Sleep -Seconds 10 }
+    }
+    if (-not $pasta) { Aviso "a pasta de arquivos de '$($Canal.displayName)' ainda não existe. Abra a aba Arquivos no Teams e rode de novo."; return }
+    $texto = "Arquivo de teste do canal $($Canal.displayName). Criado em $(Get-Date -Format 'dd/MM/yyyy HH:mm')."
+    Graph PUT "v1.0/drives/$($pasta.parentReference.driveId)/items/$($pasta.id):/$($Arquivo):/content" $texto "text/plain" | Out-Null
+    Ok "$Arquivo na aba Arquivos de '$($Canal.displayName)'"
 }
 
 # ------------------------------------------------------------------ grupo do Microsoft 365 sem Team
@@ -4335,7 +4394,7 @@ $acoes = [ordered]@{
     "5"  = @{ Secao = "POWER PLATFORM";     Rotulo = "Ambientes";                   Desc = "tipo, Dataverse e alertas para a migração";                Acao = { Invoke-PPAmbientes } }
     "6"  = @{ Secao = "POWER PLATFORM";     Rotulo = "Diagnóstico BAP";             Desc = "metadados de um ambiente na BAP, com JSON (só leitura)";   Acao = { Invoke-PPDiagnosticoBAP } }
     "7"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Usuários de teste";           Desc = "criar e remover em lote (cloud-only)";                     Acao = { Invoke-Usuarios } }
-    "8"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Grupos e Teams do piloto";    Desc = "Team, grupo do Microsoft 365 e grupo de segurança";        Acao = { Invoke-GruposTeams } }
+    "8"  = @{ Secao = "POPULAR O LAB";      Rotulo = "Grupos e Teams do piloto";    Desc = "Team (canais padrão e privado), grupo M365 e SG";        Acao = { Invoke-GruposTeams } }
     "12" = @{ Secao = "POPULAR O LAB";      Rotulo = "Objetos do Exchange";         Desc = "lista, grupo com e-mail, contato, compartilhada e sala";   Acao = { Invoke-ObjetosExchange } }
     "9"  = @{ Secao = "SENHAS";             Rotulo = "Nuvem";                       Desc = "todas as contas de nuvem, com alerta nas críticas";        Acao = { Invoke-SenhasNuvem } }
     "10" = @{ Secao = "SENHAS";             Rotulo = "AD local";                    Desc = "rodar no controlador de domínio";                          Acao = { Invoke-SenhasAD } }
