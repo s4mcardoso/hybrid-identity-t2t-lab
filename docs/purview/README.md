@@ -66,6 +66,18 @@ Depois vem o nível de permissão (**Choose permissions**). A Microsoft renomeou
 
 No lab, o rótulo de teste usa **all users and groups in your organization** com **Editor**, porque é o caso mais comum em empresa e o que mais dá problema na migração. Repare que a "organização" aparece na tela como o domínio `onmicrosoft.com` do tenant: a própria tela mostra que a permissão fica amarrada a ele.
 
+> [!NOTE]
+> A própria tela mistura os nomes: no painel **Choose permissions** o nível aparece como **Editor**, mas na tabela da tela de Access control aparece como **Co-Author**. É o mesmo nível.
+
+### As duas caixas no fim da tela
+
+| Caixa | O que faz | Quando as empresas usam |
+|---|---|---|
+| **Use dynamic watermarking** | Mostra por cima do documento o e-mail de quem está vendo. Se alguém tirar print ou fotografar a tela, a imagem identifica quem vazou | Documentos de diretoria, fusões e aquisições, resultados antes da divulgação. Exige versões recentes do Office |
+| **Use Double Key Encryption** | Usa duas chaves: uma na Microsoft e outra num servidor do próprio cliente. Sem a chave do cliente, nem a Microsoft consegue abrir | Bancos, governo e setores regulados, para uma fatia pequena de dados muito sensíveis. Exige um serviço de chave hospedado pelo cliente |
+
+As duas ficam **desmarcadas** no padrão de empresa e no lab. O Double Key também desliga recursos que dependem de ler o conteúdo (busca, eDiscovery, Copilot, Office na web) e, numa migração, é um caso à parte: o conteúdo depende da chave guardada pelo cliente, então precisa ser planejado com o cliente e com a Quest antes de qualquer cópia.
+
 ## 4. Por que o Purview pesa na migração
 
 A mesma característica que torna o rótulo útil (a proteção vai junto com o arquivo) é o que complica a migração.
