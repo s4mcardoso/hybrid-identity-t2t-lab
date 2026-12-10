@@ -54,16 +54,17 @@ Ao configurar a criptografia do rótulo (**Access control > Assign permissions n
 | **Add users or groups** | Usuários ou grupos escolhidos | Rótulos de departamento ou de projeto, como "Financeiro" |
 | **Add specific email addresses or domains** | Pessoas ou domínios de fora | Projetos com parceiros ou fornecedores |
 
-Depois vem o nível de permissão (**Choose permissions**):
+Depois vem o nível de permissão (**Choose permissions**). A Microsoft renomeou os níveis; artigos antigos e muitos clientes ainda usam os nomes antigos:
 
-| Nível | O que permite | Uso comum |
-|---|---|---|
-| **Co-Owner** | Tudo, inclusive exportar e mudar a proteção | Donos do conteúdo, administradores |
-| **Co-Author** | Ver, editar, salvar, imprimir, copiar, responder, encaminhar, macros | O mais comum em rótulos internos |
-| **Reviewer** | Ver e editar, sem imprimir nem copiar | Revisão de documento |
-| **Viewer** | Só ver | Documento final para leitura |
+| Nível (nome atual) | Nome antigo | O que permite | Uso comum |
+|---|---|---|---|
+| **Owner** | Co-Owner | Tudo, inclusive exportar e mudar a proteção (Full control) | Donos do conteúdo, administradores |
+| **Editor** | Co-Author | Ver, editar, salvar, imprimir, copiar, responder, encaminhar, macros | O mais comum em rótulos internos |
+| **Restricted Editor** | Reviewer | Ver e editar, sem imprimir nem copiar | Revisão de documento |
+| **Viewer** | Viewer | Só ver | Documento final para leitura |
+| **Custom** | Custom | Os direitos marcados um a um | Casos específicos |
 
-No lab, o rótulo de teste usa **all users and groups in your organization** com **Co-Author**, porque é o caso mais comum em empresa e o que mais dá problema na migração.
+No lab, o rótulo de teste usa **all users and groups in your organization** com **Editor**, porque é o caso mais comum em empresa e o que mais dá problema na migração. Repare que a "organização" aparece na tela como o domínio `onmicrosoft.com` do tenant: a própria tela mostra que a permissão fica amarrada a ele.
 
 ## 4. Por que o Purview pesa na migração
 
