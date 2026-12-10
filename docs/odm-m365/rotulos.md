@@ -17,6 +17,9 @@
 
 O rótulo (sensitivity label) é uma etiqueta do Microsoft Purview, como "Confidencial". Alguns só marcam o conteúdo; outros também **criptografam**, e a criptografia usa as chaves do tenant de origem. O ODM consegue tirar a proteção na leitura e aplicar de novo no destino com o rótulo equivalente, mas só se os rótulos estiverem descobertos e casados **antes** de a migração copiar o conteúdo.
 
+> [!TIP]
+> Se a dúvida é por que usar rótulo se o SharePoint já tem permissões, ou o que cada opção de permissão do rótulo significa, veja o [guia do Purview](../purview/README.md).
+
 ### A pergunta do levantamento
 
 Antes de qualquer migração de conteúdo:

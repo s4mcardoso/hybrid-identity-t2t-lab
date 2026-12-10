@@ -28,9 +28,14 @@ docs/
 ├── directory-sync/                 ambientes, template e workflow (SID History)
 ├── odm-m365/                       um guia por módulo, com visão geral no README
 ├── odm-ad/                         estações e ReACL (planejado)
+├── purview/                        conceitos do Purview e impacto na migração
 ├── estudo/                         anotações de revisão, uma parte por vez
 └── img/                            prints de todos os guias
 ```
+
+## Guias de apoio
+
+[**Microsoft Purview para quem migra**](purview/): o que é o Purview, por que ele existe mesmo com as permissões do SharePoint, as opções de permissão dos rótulos e o impacto na migração.
 
 ## Cenários
 
