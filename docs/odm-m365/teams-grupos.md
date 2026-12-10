@@ -330,9 +330,22 @@ Quando o autor da mensagem não foi casado, o ODM não pode postar em nome dele:
 
 **Regra para cliente:** toda mensagem de quem não foi casado (ex-funcionários, contas de serviço, admins) chega emprestada. É normal, e vale avisar os usuários antes.
 
-Para provar o outro lado, o teste.nexus1 postou na origem, com assunto e corpo, uma mensagem para o Delta 3:
+Para provar o outro lado, o teste.nexus1 (conta casada) postou na origem uma mensagem com assunto e corpo, levada pelo **Delta 3** (39 minutos):
 
 ![Mensagem do autor casado na origem](../img/tm-18-origem-autor-casado.png)
+
+No destino, o mesmo print mostra os dois casos lado a lado:
+
+![Autor casado e autor emprestado no destino](../img/tm-20-destino-autor-casado.png)
+
+| | Mensagem do admin (sem par) | Mensagem do teste.nexus1 (casado) |
+|---|---|---|
+| Quem aparece como autor | MOD Administrator do destino | **Teste Nexus 1**, com a foto dele |
+| Linha em negrito com o nome | Sim | **Não** |
+| Horário | O original (9:55) | O original (4:03 PM) |
+| Assunto do post | Não tinha | Chegou como título |
+
+**Conclusão:** com a conta casada, a mensagem chega em nome do usuário de verdade, sem marca nenhuma. Casar as contas antes de migrar o Teams não é só para membros e donos: é o que preserva a autoria das conversas.
 
 ### 2.7 Outras lições da segunda passada
 
