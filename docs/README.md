@@ -35,7 +35,7 @@ docs/
 
 ## Guias de apoio
 
-[**Microsoft Purview para quem migra**](purview/): o que é o Purview, por que ele existe mesmo com as permissões do SharePoint, as opções de permissão dos rótulos e o impacto na migração.
+[**Microsoft Purview para quem migra**](purview/): o que é o Purview, por que ele existe mesmo com as permissões do SharePoint, rótulo x política de publicação, um exemplo de empresa e o impacto na migração.
 
 ## Cenários
 

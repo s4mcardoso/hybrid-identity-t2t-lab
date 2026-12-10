@@ -3,7 +3,7 @@
 **Objetivo:** explicar o que é o Microsoft Purview, por que ele existe mesmo com as permissões do SharePoint e do OneDrive, e por que ele pesa numa migração tenant-to-tenant.
 
 > [!NOTE]
-> Guia em construção. Esta primeira parte cobre os conceitos. O passo a passo do lab (rótulo com criptografia criado nos dois tenants, Match no ODM e o teste de abrir no destino) entra quando o teste terminar. O fluxo do ODM para rótulos já está em [Rótulos de confidencialidade](../odm-m365/rotulos.md).
+> Guia em construção. Esta parte cobre os conceitos, com um exemplo de empresa. O passo a passo do lab (rótulo com criptografia criado nos dois tenants, Match no ODM e o teste de abrir no destino) entra quando o teste terminar. O fluxo do ODM para rótulos já está em [Rótulos de confidencialidade](../odm-m365/rotulos.md).
 
 ---
 
@@ -78,7 +78,90 @@ No lab, o rótulo de teste usa **all users and groups in your organization** com
 
 As duas ficam **desmarcadas** no padrão de empresa e no lab. O Double Key também desliga recursos que dependem de ler o conteúdo (busca, eDiscovery, Copilot, Office na web) e, numa migração, é um caso à parte: o conteúdo depende da chave guardada pelo cliente, então precisa ser planejado com o cliente e com a Quest antes de qualquer cópia.
 
-## 4. Por que o Purview pesa na migração
+## 4. Rótulo e política de publicação: duas peças diferentes
+
+O Purview separa **o que o rótulo faz** de **quem vê o rótulo**.
+
+- **Rótulo** (*Sensitivity labels*): define o que acontece com o conteúdo quando ele é aplicado. Nome, escopo (arquivos, e-mails, reuniões, containers), criptografia e marcação.
+- **Política de publicação** (*Label publishing policies*): define **quais rótulos** aparecem, **para quem** e com **quais regras de uso** (rótulo padrão, rotulagem obrigatória, justificativa para baixar a classificação, herança do anexo).
+
+Um rótulo recém-criado é invisível: existe no tenant, mas não aparece no botão **Sensitivity** do Office até entrar numa política. Uma comparação: o rótulo é um produto que a fábrica criou; a política decide em quais lojas ele vai para a prateleira e com quais regras de venda.
+
+| | Rótulo | Política de publicação |
+|---|---|---|
+| Define | O que acontece com o conteúdo | Quem vê o rótulo e as regras de uso |
+| Exemplo | "Confidencial" criptografa e põe cabeçalho | "Todos veem Público, Interno e Confidencial; o padrão é Interno" |
+| Quantos | Um por classificação | Normalmente uma principal, mais algumas para grupos especiais |
+| Sem o outro | Existe, mas ninguém vê | Não tem o que publicar |
+
+> [!NOTE]
+> O Purview tem várias coisas chamadas de política. A **label publishing policy** deixa o usuário aplicar o rótulo; a **auto-labeling policy** faz o serviço aplicar sozinho no conteúdo guardado; a **DLP policy** bloqueia ou avisa quando dado sensível sai; a **retention policy** guarda ou apaga por um prazo.
+
+### As regras da política e o padrão de empresa
+
+| Configuração | O que faz | Padrão comum |
+|---|---|---|
+| Justificativa para remover ou baixar o rótulo | O usuário escreve o motivo; fica no Activity explorer | Ligada |
+| Rotulagem obrigatória | O Office não salva o documento nem envia o e-mail sem rótulo | Ligada em empresa madura, sempre com rótulo padrão |
+| Rótulo padrão (documentos, e-mails, reuniões, Power BI) | O conteúdo novo já nasce rotulado | "Interno", que só marca. Nunca um rótulo com criptografia |
+| Herdar rótulo do anexo | O e-mail assume o rótulo do anexo mais sensível | Ligada, começando por recomendação |
+| Link de ajuda | Leva o usuário à política interna | Aponta para a intranet |
+
+**Por que a obrigatoriedade sem rótulo padrão é um problema:** quem cria 20 documentos e manda 80 e-mails por dia recebe a janela "escolha um rótulo" cerca de 100 vezes. Em poucos dias vêm as reclamações e, pior, o usuário começa a escolher qualquer rótulo para a janela sumir, e a classificação fica errada. Com o padrão "Interno", a regra já está cumprida e a janela não aparece; o usuário só mexe quando o conteúdo é mais sensível.
+
+Mais alguns detalhes:
+
+- A política só vale para **apps do Office e e-mails**. PDF salvo pelo navegador, .txt e fotos não pedem rótulo, e arquivos antigos só são cobrados quando alguém abre e salva.
+- A localização aparece como **Exchange email**, mas isso não limita o rótulo ao e-mail: o Purview usa o Exchange como lista de pessoas (usuários com caixa e grupos com e-mail). Conta **sem caixa** não recebe a política.
+- Se um usuário está em **várias políticas**, as configurações não se somam: vale a da política de maior prioridade. Mais um motivo para manter uma política principal.
+- A publicação leva **até 24 horas** para chegar aos apps.
+
+## 5. Um exemplo real: a Construtora Horizonte
+
+Uma empresa fictícia com 2.000 funcionários, para ver as peças funcionando juntas.
+
+**Os rótulos (o "o quê"):**
+
+| Rótulo | O que faz quando é aplicado |
+|---|---|
+| **Público** | Só marca como público |
+| **Interno** | Rodapé "Uso interno - Construtora Horizonte". Sem criptografia |
+| **Confidencial** | Cabeçalho vermelho e criptografia: só funcionários abrem |
+| **Diretoria** | Criptografia: só o grupo "Diretoria" abre, com marca d'água dinâmica |
+
+**As políticas (o "quem" e o "como"):**
+
+| Política | Rótulos | Para quem | Regras |
+|---|---|---|---|
+| **Política Geral** | Público, Interno, Confidencial | Todos os funcionários | Padrão "Interno", rotulagem obrigatória, justificativa para baixar |
+| **Política Diretoria** | Os quatro | Grupo "Diretoria" (12 pessoas) | As mesmas |
+
+O rótulo **Diretoria** existe para a empresa toda, mas só aparece no Office de 12 pessoas.
+
+**Um dia na empresa:**
+
+- **Ana, do RH**, cria o comunicado da festa de fim de ano. O documento nasce como **Interno**. Ela troca para **Público**, porque vai para o site, e o Office pede o motivo da troca. Fica registrado.
+- **Carlos, do Financeiro**, marca a planilha de salários como **Confidencial**. Ela ganha o cabeçalho e fica criptografada. Ele manda por engano para o Gmail pessoal, e lá a planilha não abre.
+- **Carlos procura o rótulo Diretoria** e não acha: ele não está na Política Diretoria.
+- **A diretora financeira** marca a apresentação de uma fusão como **Diretoria**. Só os 12 diretores abrem, e uma foto da tela mostra o e-mail dela por cima do slide.
+
+**A migração:** a Construtora Horizonte é comprada pelo Grupo Nexus. Se o conteúdo for só copiado:
+
+- a planilha **Confidencial** chega ao OneDrive novo, mas está criptografada para "funcionários da Construtora Horizonte". Quando o tenant antigo for desligado, ninguém abre;
+- a apresentação **Diretoria** está amarrada ao grupo do tenant antigo, com o mesmo problema;
+- no primeiro dia no tenant novo, a Ana não vê os rótulos que conhecia, porque as **políticas** não existem lá.
+
+Por isso, antes de copiar o conteúdo: criar os rótulos equivalentes no destino, publicar as políticas equivalentes (inclusive a da diretoria só para os diretores) e casar os rótulos no ODM, para ele trocar a criptografia na migração.
+
+## 6. Como o lab reproduz o exemplo
+
+| No exemplo | No lab |
+|---|---|
+| Rótulo "Confidencial" com criptografia para a organização | **Lab - Criptografado** (organização, nível Editor, cabeçalho e rodapé) |
+| "Política Geral" | **Lab - Criptografado Policy**, para todos, sem padrão e sem obrigatoriedade (para não interferir no resto do lab) |
+| A planilha do Carlos migrada para o Grupo Nexus | Um arquivo e um e-mail criptografados na Acme, migrados pelo ODM e abertos na Nexus com o teste.nexus1 |
+
+## 7. Por que o Purview pesa na migração
 
 A mesma característica que torna o rótulo útil (a proteção vai junto com o arquivo) é o que complica a migração.
 
