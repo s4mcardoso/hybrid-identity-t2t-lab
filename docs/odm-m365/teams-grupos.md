@@ -66,8 +66,8 @@ Se o Team não existe no destino, ele é criado com o nome original. As opções
 
 | Opção | O que faz | Quando usar |
 |---|---|---|
-| **Provision a new team... plus suffix** | Cria outro Team com o nome original mais um sufixo, por exemplo "Projeto Nexus Migrated" | **Padrão.** Nunca mistura conteúdo sem querer |
-| **Merge to the existing team** | Junta tudo no Team que já existe | Só quando o cliente pedir a junção. Exemplo: fusão em que os dois lados tinham o "Comercial" e querem um só |
+| **Provision a new team... plus suffix** | Cria outro Team com o nome original mais um sufixo, por exemplo "Projeto Nexus Migrated" | **Padrão para Team novo** que colide com um nome do destino. Nunca mistura conteúdo sem querer |
+| **Merge to the existing team** | Junta tudo no Team que já existe | Quando o cliente pedir a junção (fusão em que os dois lados tinham o "Comercial" e querem um só) **e** sempre que for **provisionar de novo um Team que nós mesmos já provisionamos**, como no caso do canal privado criado depois da primeira passada ([seção 2.3](#23-o-canal-privado-e-o-novo-provisionamento)). Com o padrão (sufixo), nasceria um "Projeto Nexus Migrated" duplicado |
 | **New team display name suffix** | O sufixo usado na primeira opção | Combine com o cliente, porque o usuário vê. Alguns preferem "- Origem" ou o nome da empresa |
 | **Teams location** | Região do Team em tenant multi-geo | Só em tenant multi-geo. Fora disso, *Default* |
 | **Suppress Group Welcome Message** | Não manda o e-mail "Bem-vindo ao grupo" aos membros | **Sempre marcado.** Sem isso, o usuário recebe o e-mail antes do corte, estranha e abre chamado |
@@ -102,23 +102,25 @@ São 13 telas. As de SharePoint tratam o site que existe por trás de cada Team.
 
 ![Migration Options](../img/72-teams-migration-options.png)
 
-A tela mais importante do assistente. No print, Team Membership e o term group ainda estão desmarcados; a tabela mostra o padrão final.
+A tela mais importante do assistente. No print da primeira passada, Team Membership e o term group ainda estão desmarcados; o segundo print é o da segunda passada, com o Archive aberto. A tabela mostra o padrão final, revisado depois das duas passadas.
+
+![Migration Options na segunda passada](../img/tm-03-migration-options.png)
 
 | Opção | Marcar? | O que é e quando usar |
 |---|---|---|
 | **Channel Posts (Messages)** | Sim | As conversas dos canais. Sempre |
-| **Archive** | Não | Leva as mensagens como arquivo HTML em vez de posts nativos. Use quando o cliente aceitar o histórico só para consulta em troca de velocidade, como numa empresa com milhões de mensagens antigas |
-| **Migrate Bot Messages** | Não | Mensagens de bots e conectores. Raramente fazem sentido no destino |
-| **Use legacy channel post migration experience** | Não | O método antigo. Só se o suporte da Quest pedir |
+| **Archive** | Não, por padrão | As mensagens arquivadas viram **um arquivo HTML por canal**, exibido numa aba *Conversation History*, e **não chegam como conversa nativa**. As sub-opções definem o corte: *All messages* ou só as mais velhas que 15, 30 ou 60 dias; as mais novas que o corte migram normalmente. Depois de criado, o HTML não é refeito por migrações seguintes. Use só por decisão do cliente, em Team gigante com prazo apertado, e prefira um corte por idade a *All messages* |
+| **Migrate Bot Messages** | Sim | Avisos de fluxos, aprovações e formulários. Custo baixo e evita perder histórico que o usuário consulta. Desmarque se o volume de bot for só ruído |
+| **Use legacy channel post migration experience** | Não | O método antigo. Num delta, use **o mesmo método da passada anterior**, para não misturar os dois jeitos no destino (é o que diz a dica da própria tela) |
 | **SharePoint Content** | Sim | Os arquivos dos canais |
-| **Standard (Channel Files Only)** | Padrão | Só os arquivos dos canais |
-| **Standard and Customized** | Exceção | O site inteiro (listas, páginas, bibliotecas extras). Só quando o site do Team foi personalizado. O painel do Team mostra *SharePoint Customized: true/false* |
+| **Standard (Channel Files Only)** | Padrão | Arquivos dos canais e abas de Word, Excel, PowerPoint e OneNote |
+| **Standard and Customized** | Exceção | O site inteiro (listas, páginas, bibliotecas extras). Use quando o painel do Team mostrar *SharePoint Customized: true* ou o Assessment apontar listas e páginas. Abre as telas de listas e versões do SharePoint |
 | **Include site level term group** | Sim | Leva o grupo de termos do site (metadados gerenciados). Sem ele, colunas de metadado chegam vazias. Se o site não tiver grupo de termos, o ODM só pula |
 | **Planner** | Sim | Os planos e tarefas do Team |
 | **Group Mailbox** | Sim | A caixa e o calendário do grupo por trás do Team |
-| **Team Membership** | Sim | Garante donos e membros iguais aos da origem. As contas precisam estar casadas (Match) ou migradas antes |
+| **Team Membership** | **Sim, sempre** | **Vem desmarcado.** Sem ele, membros e mudanças de papel não migram. Nos deltas, é o que leva quem entrou, quem saiu e quem virou dono. As contas precisam estar casadas (Match) ou migradas antes |
 
-**Padrão que uso:** posts, SharePoint Standard com term group, Planner, Group Mailbox e Team Membership. Archive só por decisão do cliente.
+**Padrão que uso:** posts com bots, SharePoint Standard (Customized quando o painel disser *true*) com term group, Planner, Group Mailbox e Team Membership. Archive e corte por idade só por decisão do cliente.
 
 #### SP Permission Options (tela 3)
 
@@ -127,6 +129,7 @@ A tela mais importante do assistente. No print, Team Membership e o term group a
 | Opção | Padrão | Por quê |
 |---|---|---|
 | **Migrate SharePoint user group membership** | Marcado | Leva quem está nos grupos do site (Proprietários, Membros, Visitantes) |
+| **Migrate "Everyone" Permissions** | Depende do cenário | **Carve-out** (destino só com a empresa que saiu): marcado, porque "Everyone" no destino são as mesmas pessoas. **Fusão** ou destino com outra empresa: normalmente desmarcado, ou só depois de revisão com a segurança, porque "Everyone" passa a incluir gente da outra empresa. Os eventos confirmam a escolha com *Migration of permissions will include "Everyone" groups* |
 | **Migrate permissions** | Marcado | Leva as permissões exclusivas, como uma pasta "Financeiro" que só duas pessoas acessam. Sem isso, a pasta fica aberta para o Team inteiro no destino: **risco de segurança** |
 | **Do not migrate Sharing Links permissions** | Padrão | Links de compartilhamento apontam para o tenant antigo e não funcionam no novo |
 | **Migrate Sharing Links permissions as direct permissions** | Exceção | Transforma quem tinha acesso por link em permissão direta. Mais lento e espalha acessos que ninguém lembra que deu. Só quando o cliente exigir, como numa área de diretoria que compartilhou muito por link |
@@ -135,7 +138,7 @@ A tela mais importante do assistente. No print, Team Membership e o term group a
 
 ![SP Sensitivity Labels](../img/74-teams-sp-labels.png)
 
-**Atenção: vem marcado por padrão.** Desmarque **Process document sensitivity labels** enquanto o fluxo de rótulos da seção 6 não estiver pronto (consentimento AIP e Match dos rótulos). Marcado antes disso, gera erro ou deixa arquivo sem rótulo.
+**Confira sempre o estado desta caixa:** na primeira passada ela veio marcada; na segunda, desmarcada. **Process document sensitivity labels** só fica marcado quando o fluxo de [rótulos](rotulos.md) estiver pronto (consentimento AIP e Match dos rótulos). Marcado antes disso, gera erro ou deixa arquivo sem rótulo. Desmarcado num cliente que usa rótulos com criptografia, os arquivos podem chegar **ilegíveis** no destino, como avisa a própria tela: por isso "o cliente usa rótulos?" é pergunta obrigatória do levantamento.
 
 Com o fluxo pronto:
 - **Match and apply corresponding labels**: o padrão.
@@ -162,11 +165,19 @@ A própria tela avisa que só os rótulos aplicados a arquivos do SharePoint sã
 - **Overwrite:** até o corte, o usuário só trabalha na origem, e o Overwrite garante que cada delta deixa o destino igual a ela. O risco é rodar um delta com Overwrite **depois** do corte e apagar o que o usuário editou no destino.
 - **Skip:** protege qualquer edição no destino e deixa os deltas mais leves, mas depende da comparação de versão e data.
 
-Escolhi Skip no lab, igual ao OneDrive, para manter as duas cargas coerentes. Em projeto, siga o padrão definido pelo time e use a mesma escolha no OneDrive e no Teams.
+Escolhi Skip no lab, igual ao OneDrive, para manter as duas cargas coerentes. Em projeto, siga o padrão definido pelo time e use a mesma escolha no OneDrive e no Teams. A regra que resume: **destino ainda sem usuários, Overwrite é seguro; destino já em uso (piloto, coexistência), Skip.** Na segunda passada do lab rodei com Overwrite, sem diferença no resultado, porque ninguém usava o destino.
 
 #### SP Version Options (tela 6)
 
-Define quantas versões de cada arquivo migram. O mesmo raciocínio do OneDrive: só a versão mais recente deixa a migração mais rápida; levar versões só com pedido do cliente (por exemplo, um jurídico que precisa do histórico de um contrato).
+![SP Version Options](../img/tm-07-sp-versoes.png)
+
+| Opção | Quando usar |
+|---|---|
+| **Latest version only** | Padrão da Quest e o mais rápido. Só com o cliente aceitando perder o histórico de versões |
+| **More versions** | **O meio-termo mais usado:** a atual e mais algumas (5 ou 10 é comum). Cobre o "preciso voltar a versão da semana passada" sem explodir tempo e espaço |
+| **All versions** | Setores regulados (financeiro, saúde, jurídico) ou contrato que exija histórico completo. Muito mais lento, e cada versão ocupa espaço no destino |
+
+A quantidade de versões é decisão de projeto: fica escrita no plano, igual no OneDrive e no Teams.
 
 #### SP Filter Options (tela 7)
 
@@ -189,25 +200,39 @@ Filtra os itens de listas e bibliotecas, por exemplo só arquivos modificados de
 
 **Exemplo:** na fusão de dois bancos, no dia do corte os Teams do banco comprado ficam somente leitura. O usuário consulta o histórico, mas toda conversa nova acontece no tenant novo.
 
-**Padrão que uso:** as duas desmarcadas na pré-carga e nos deltas. Na passada final, *Archive the source team* marcado (combinado com o cliente e com o papel já atribuído).
+**Padrão que uso:** as duas desmarcadas na pré-carga e nos deltas. Na passada final, *Archive the source team* marcado (combinado com o cliente e com o papel já atribuído). Nunca num delta: **Team arquivado não pode mais ser atualizado nem migrado de novo**, e isso trava o resto da onda.
 
 #### Filter Options (tela 9)
 
 ![Filter Options](../img/78-teams-filter.png)
 
-Diferente da SP Filter: esta filtra o lado Teams, canais e **mensagens**, por exemplo só mensagens a partir de uma data ou pulando certos canais.
+Diferente da SP Filter: esta filtra o lado Teams, canais e **mensagens**. Funciona por **exclusão**: os canais privados e compartilhados **já entram por padrão**, e o filtro serve para tirá-los.
 
-**Exemplo:** um varejista com 8 anos de conversa que decide levar só os últimos 2 anos como mensagens nativas; o resto fica para consulta na origem ou vai pela opção Archive.
+![Filter Options aberto](../img/tm-09-filtro-teams.png)
 
-**Padrão que uso:** desmarcado. Levar todo o histórico é o padrão; filtro só com decisão do cliente e prazo apertado.
+| Filtro | Para que serve |
+|---|---|
+| **Items to exclude / include** | Se a lista abaixo tira ou seleciona só aqueles itens. Quase sempre *exclude* |
+| **Exclude Private Channels** | Deixa os canais privados para trás, por exemplo para tratá-los numa onda própria por sigilo (RH, jurídico) |
+| **Exclude Shared Channels** | Deixa os canais compartilhados para trás. Os que envolvem gente de outras organizações costumam pedir tratamento à parte |
+| **Exclude Teams inactive since** | Pula Teams sem atividade desde uma data. Limpeza, com aprovação do cliente |
+| **Exclude Messages before** | Não leva mensagens anteriores a uma data. Exemplo: um varejista com 8 anos de conversa que decide levar só os últimos 2 |
+
+**Padrão que uso:** desmarcado. Levar todo o histórico e todos os canais é o padrão; cada filtro é uma decisão de escopo do cliente.
 
 #### Notification, Reporting e Schedule (telas 10 a 12)
 
-O mesmo padrão do e-mail (seção 8): aviso só em caso de falha para uma caixa do time, relatório de erros sempre ligado, resumo por IA desligado sem aprovação, *Run later* nas ondas e *Schedule* no corte.
+O mesmo padrão do e-mail (seção 8): aviso só em caso de falha para uma caixa do time, *Run later* nas ondas e *Schedule* no corte.
+
+![Reporting](../img/tm-10-reporting.png)
+
+No **Reporting**, o *Generate detailed report of migration errors* vem marcado e fica assim: o relatório fica 30 dias na aba Reports, então baixe e guarde no projeto se precisar como evidência. O **Generate AI summary** é novo e fica desmarcado em cliente sem aprovação, porque processa dados da migração com IA. No lab marquei para conhecer.
 
 #### Summary (tela 13)
 
-Confira nome, tenants, prioridade e início. Marque **Save task settings as a template** com o nome **Teams - Conteúdo padrão**; o nome do template é obrigatório quando a caixa está marcada.
+Diferente do e-mail, **este Summary não lista as opções escolhidas**: só nome, tenants, prioridade e início. A conferência é tela por tela, e o template salvo é o registro do que foi usado. Marque **Save task settings as a template** (o nome é obrigatório). No lab ficaram dois: **Teams - Conteúdo padrão** (primeira passada) e **Teams - Padrão - Delta** (segunda). Nas passadas seguintes, marque *Use the settings from an existing template* e *Go to Summary step*.
+
+**Cuidado com o Back:** ao voltar telas para corrigir uma opção, o assistente desfez escolhas em outras partes da mesma tela (o SharePoint voltou para Standard e o term group desmarcou). Depois de qualquer Back, confira a tela inteira de novo.
 
 ### Dicas e cuidados (Teams)
 
@@ -215,6 +240,108 @@ Confira nome, tenants, prioridade e início. Marque **Save task settings as a te
 - Migre as contas antes do Team. O Team Membership e a autoria das mensagens dependem das contas casadas.
 - Provisione com antecedência e confira donos e membros no destino com o Team ainda vazio.
 - O assistente guarda escolhas da tentativa anterior. Se você cancelar e abrir de novo, confira cada tela, principalmente o conflito (Overwrite ou Skip) e o rótulo, que voltam marcados.
+
+---
+
+## 2. A segunda passada: delta, canal privado e conferência
+
+A primeira passada (30/11) levou o Projeto Nexus com o canal General, 4 membros, 1 arquivo e as mensagens daquele dia. Depois disso a origem continuou em uso, como acontece entre a primeira passada e o corte num cliente. Esta seção mostra o que o delta leva, o que ele não consegue levar sozinho e como provar o resultado.
+
+### 2.1 O que mudou na origem
+
+Com a opção 8 do [toolkit](../../scripts/odm-lab-toolkit/README.md) (*Grupos e Teams do piloto*), o Team ganhou um canal padrão **Projetos** e um canal privado **Privado** (só o dono e o teste.nexus1), cada canal com uma conversa com resposta e um arquivo `.txt`. No Teams admin center, o teste.nexus1 passou de Member para **Owner**.
+
+![Canais na origem](../img/tm-13-origem-canais.png)
+
+O "antes" anotado: 2 canais padrão e 1 privado, 4 membros (2 donos), 2 membros no Privado, uma conversa com resposta em cada canal e um arquivo por canal.
+
+**Lição do toolkit:** a opção 8 falhou no login do Graph no Windows PowerShell 5.1 (*RefreshCacheAsync ... não tem uma implementação*), mesmo numa janela nova e com uma só versão do módulo instalada. O Microsoft Graph 2.41 mudou o jeito de carregar as bibliotecas de login, e no 5.1 isso quebra. Rodando o toolkit no **PowerShell 7** (`pwsh -File .\odm-lab-toolkit.ps1`), funcionou de primeira. Graph e Exchange ficam no PowerShell 7; o 5.1 só para o que exige ele, como o ADSync dentro do servidor do Entra Connect.
+
+### 2.2 Collect Statistics e o Delta 1
+
+O ODM ainda mostrava a foto de 30/11 (1 canal, 1 arquivo). O **Collect Statistics** com *Include collection of statistics from Target tenant* e nível *Advanced* atualizou os números, e o **Download Comparison Report** mostrou a diferença lado a lado: 3 canais contra 1, 4 mensagens contra 2, 2 donos contra 1.
+
+![Collect Statistics](../img/tm-01-collect-stats.png)
+
+Dois detalhes do relatório: a contagem de arquivos da origem não incluiu o canal privado (ele tem um site do SharePoint próprio), e o dono no destino era o **admin do destino**, porque o admin da origem não foi casado com ninguém.
+
+O **Delta 1** (`Piloto | Onda 1 | Teams | Delta 1`) rodou com as opções da [seção 1](#migrate-o-assistente-tela-por-tela) e levou **36 minutos**. Terminou como *Completed with Issues*. O que os eventos mostraram:
+
+| Evento | O que significa |
+|---|---|
+| *The channel 'Projetos' was not found on the target. Creating...* | Canal **padrão** novo é criado no delta, sem provisionar de novo |
+| *General: 2 objects migrated, 1 skipped* | Delta de verdade: levou a conversa nova e pulou a que já tinha ido |
+| *Member(s) migrated: 1; skipped 3* | Só o teste.nexus1 mudou (virou dono) |
+| *Documents: processed 3, migrated 2* | O arquivo novo e o alterado; o igual foi pulado |
+| *Tab 'Notes' migration skipped ... not supported by Microsoft API* | Limite da API da Microsoft. A aba Notes do canal não migra |
+| ⚠ *Private or shared channel 'Privado' cannot be migrated unless the team is re-provisioned* (4 vezes) | **O canal privado ficou para trás** |
+
+### 2.3 O canal privado e o novo provisionamento
+
+No provisionamento, a conta de serviço da migração é adicionada ao Team **e a cada canal privado e compartilhado que existe naquele momento**. O Privado nasceu depois de 30/11, então a conta de serviço nunca foi colocada nele e o ODM não consegue lê-lo. A saída é provisionar de novo, com **merge**:
+
+![Provision com merge](../img/tm-11-provision-merge.png)
+
+O padrão da tela (*new team ... plus suffix*) criaria um "Projeto Nexus Migrated" duplicado. Com *Merge to the existing team on target* e *Suppress Group Welcome Message*, os eventos confirmaram *Provisioning teams, merging into existing teams on target*, *Created channel 'Privado' on the target* e *Discovered Web 'Projeto Nexus-Privado'*: o site próprio do canal privado. O provisionamento levou **30 minutos**.
+
+**Regra para cliente:** canal privado ou compartilhado criado depois do provisionamento exige provisionar de novo (com merge) antes do próximo delta. Entre a primeira passada e o corte o pessoal continua criando canais, então antes de cada delta compare o número de canais privados da origem com o do último provisionamento.
+
+### 2.4 O Delta 2
+
+Com o template salvo (`Teams - Padrão - Delta`, *Go to Summary step*), o **Delta 2** levou **42 minutos**:
+
+![Delta 2](../img/tm-12-delta2-tarefa.png)
+
+| Evento | O que significa |
+|---|---|
+| *Migration of channel 'Privado' succeeded, 2 objects migrated* | A conversa do Privado chegou |
+| *Source URL: /sites/ProjetoNexus-Privado/Shared Documents ... Items migrated: 1* | O arquivo foi pelo **site próprio** do canal privado |
+| *Migrate Members 'Projeto Nexus-Privado members'* | Os membros do canal privado migram à parte dos do Team |
+| *General / Projetos: 0 objects migrated*, *Member(s) migrated: 0; skipped 4* | Nada novo nos outros canais: o delta não duplica |
+| ⚠ *Unable to update the following site admins of the site .../ProjetoNexus-Privado because they are not mapped to target users - MOD Administrator* | O dono do canal privado era o admin da origem, sem par no destino |
+
+O segundo aviso acontece em todo cliente: Teams e canais costumam ter contas de TI ou de admin como donas, e essas contas não migram. As saídas são casar o admin da origem com uma conta do destino (Map from file) na fase de contas, trocar o dono na origem por um usuário real antes da onda, ou aceitar o aviso e ajustar o dono no destino depois. A primeira é a mais limpa.
+
+### 2.5 A conferência no destino
+
+![Canais no destino](../img/tm-14-destino-canais.png)
+
+![Membros do canal privado no destino](../img/tm-15-destino-privado-membros.png)
+
+| Item | Origem | Destino |
+|---|---|---|
+| Canais (padrão / privado / compartilhado) | 2 / 1 / 0 | 2 / 1 / 0 ✅ |
+| Membros e papéis | 4, teste.nexus1 Owner | 4, teste.nexus1 Owner ✅ |
+| Membros do Privado | 2 | 2 ✅ (o 2 e o 3 de fora) |
+| Conversas e threads | Resposta embaixo da mensagem | Igual ✅ |
+| Horário das mensagens | 9:55 e 9:56 | 9:55 e 9:56 ✅ (não é a hora da migração) |
+| Arquivos e data | 3 `.txt` | Os 3, com a data original ✅ |
+| Autor | MOD Administrator da origem | ⚠ "Emprestado" (ver abaixo) |
+
+O admin **do destino** aparece como dono do Team e do canal privado, no lugar do admin da origem. Na finalização da migração, remova as contas de admin dos Teams e deixe só os donos reais.
+
+### 2.6 O autor "emprestado"
+
+![Autor emprestado no destino](../img/tm-16-destino-autor-emprestado.png)
+
+Quando o autor da mensagem não foi casado, o ODM não pode postar em nome dele: posta com a conta do destino e coloca o **nome do autor original em negrito no início do texto**. No lab parece certo porque os dois admins se chamam "MOD Administrator", mas não é a mesma pessoa. O mesmo vale para o *Modified By* dos arquivos.
+
+![Arquivo do canal privado no destino](../img/tm-17-destino-privado-arquivo.png)
+
+**Regra para cliente:** toda mensagem de quem não foi casado (ex-funcionários, contas de serviço, admins) chega emprestada. É normal, e vale avisar os usuários antes.
+
+Para provar o outro lado, o teste.nexus1 postou na origem, com assunto e corpo, uma mensagem para o Delta 3:
+
+![Mensagem do autor casado na origem](../img/tm-18-origem-autor-casado.png)
+
+### 2.7 Outras lições da segunda passada
+
+- **O texto das mensagens não é reescrito.** Endereços e links dentro das conversas (como `teste.nexus1@` com o domínio da origem) chegam iguais. Links para o SharePoint antigo param de funcionar: isso entra na comunicação aos usuários.
+- **"Major Service Outage" não é motivo automático para parar.** No meio da segunda passada, a Quest marcou uma falha no Desktop Update Agent. O DUA reconfigura as estações depois do corte e não participa da migração de Teams, então o trabalho seguiu. Antes de qualquer janela, leia **qual componente** está fora.
+
+![Outage do DUA](../img/tm-19-outage-dua.png)
+
+- **Tempos no lab** (ordem de grandeza, não referência): Delta 1 em 36 minutos, novo provisionamento em 30, Delta 2 em 42, para um Team com 3 canais e meia dúzia de mensagens. Quase todo esse tempo é fila e preparação do ODM. Num cliente, o tempo depende do volume de mensagens, de arquivos e versões e do limite de requisições da Microsoft; anote os números reais dos projetos para montar uma tabela de estimativa.
 
 ---
 

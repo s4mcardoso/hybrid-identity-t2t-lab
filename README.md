@@ -75,7 +75,7 @@ flowchart TD
 | Identidade híbrida | Dois Entra Connect Sync, `ms-DS-ConsistencyGuid` como Source Anchor e regras de transformação | ✅ Concluído | [Estratégia de identidade](#estratégia-de-identidade) e [Fases 2 a 6](#fase-2-servidor-de-origem-srv-adc-acme) |
 | Directory Sync | Agentes nas duas florestas, migração com SID History e escopo depois da migração | 🟧 Falta a sincronização de senha | [Fases 8 a 11](#fase-8-agentes-do-quest-directory-sync) e [guias](docs/directory-sync/) |
 | ODM M365: contas | Discovery por arquivo, Match por `immutableId` e Map from File | ✅ Concluído | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) |
-| ODM M365: conteúdo | Rótulos, e-mail, OneDrive, grupos, caixas de recurso, Teams e SharePoint | 🟧 E-mail, OneDrive, grupos e caixas de recurso concluídos; faltam rótulos, Teams e SharePoint | [Visão geral do ODM M365](docs/odm-m365/README.md), com um guia por módulo, e [Fase 14](#fase-14-conteúdo-com-o-odm-m365-e-mail-onedrive-e-grupos) |
+| ODM M365: conteúdo | Rótulos, e-mail, OneDrive, grupos, caixas de recurso, Teams e SharePoint | 🟧 E-mail, OneDrive, grupos, caixas de recurso e Teams concluídos; faltam rótulos e SharePoint | [Visão geral do ODM M365](docs/odm-m365/README.md), com um guia por módulo, e [Fase 14](#fase-14-conteúdo-com-o-odm-m365-e-mail-onedrive-grupos-e-teams) |
 | ODM M365: Power Platform | Do consentimento ao cutover, com a investigação do erro BAP | ✅ Concluído | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) e [guia](docs/odm-m365/power-platform.md) |
 | ODM Active Directory | Estação Windows, agente de dispositivo e ReACL | ⬜ Planejado | [Guia (planejado)](docs/odm-ad/) |
 | Corte e pós-corte | Delta final, Switch, estações, donos e encerramento das contas de serviço | 🟧 Passada final e Switch do e-mail feitos | [Guia de e-mail](docs/odm-m365/email.md#3-a-passada-final) |
@@ -151,7 +151,7 @@ O que eu queria aprender:
 | Regras de sincronização | Regras outbound no Synchronization Rules Editor com expressões e `AuthoritativeNull` | [Fase 5](#fase-5-regras-de-transformação-customizadas) |
 | PowerShell | Scripts de conferência no AD, no ADSync e no Microsoft Graph | [Validação](#validação) |
 | Quest On Demand | Ambientes locais e agentes do Directory Sync nas duas florestas, conta de serviço, passphrase de sincronização de senha e conta para SID History | [Fase 8](#fase-8-agentes-do-quest-directory-sync) |
-| Quest ODM M365 | Projeto entre os dois tenants, Discovery por CSV, Match por `immutableId`, `mailNickname` e Map from File; migração de e-mail com pré-carga, delta, passada final e Switch; OneDrive com deltas; listas, grupos, caixa compartilhada e sala | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match), [Fase 14](#fase-14-conteúdo-com-o-odm-m365-e-mail-onedrive-e-grupos) e [guias](docs/odm-m365/) |
+| Quest ODM M365 | Projeto entre os dois tenants, Discovery por CSV, Match por `immutableId`, `mailNickname` e Map from File; migração de e-mail com pré-carga, delta, passada final e Switch; OneDrive com deltas; listas, grupos, caixa compartilhada e sala | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match), [Fase 14](#fase-14-conteúdo-com-o-odm-m365-e-mail-onedrive-grupos-e-teams) e [guias](docs/odm-m365/) |
 | Exchange Online e X500 | LegacyExchangeDN, erro IMCEAEX e X500 por quatro caminhos, conforme onde o objeto é mestre: migração de caixa, comando no Exchange Online, `proxyAddresses` do AD e regra do Entra Connect | [Guia do Entra Connect](docs/entra-connect/regras-e-x500.md) e [grupos e objetos](docs/odm-m365/grupos-e-objetos.md#9-x500-quatro-objetos-quatro-caminhos) |
 | Automação no Microsoft 365 | Script de kit de validação com app temporário no Graph, permissões de aplicação, modo simulação (`-WhatIf`) e pré-provisionamento de OneDrive; um toolkit com menu para preparar, popular e validar os dois tenants, com conferência lado a lado de membros, permissões e X500, painel das VMs do lab e PowerShell rodando dentro das VMs pelo VMware Tools (`vmrun runProgramInGuest`), sem rede nem WinRM | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) e [toolkit](scripts/odm-lab-toolkit/README.md) |
 | Power Platform | Migração de ambiente com Dataverse pelo ODM: Validate, Remediate, Provision, conexões, Migrate, donos, security roles, acesso a app model-driven e cutover | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) |
@@ -1108,7 +1108,7 @@ Rodei Import e Sync separados do Export para conferir os pending exports antes d
 
 #### Próximos passos desta fase
 
-A migração de conteúdo continua na [Fase 14](#fase-14-conteúdo-com-o-odm-m365-e-mail-onedrive-e-grupos).
+A migração de conteúdo continua na [Fase 14](#fase-14-conteúdo-com-o-odm-m365-e-mail-onedrive-grupos-e-teams).
 
 ---
 
@@ -1145,7 +1145,7 @@ Depois do Migrate existem duas cópias de tudo, as duas ligadas. Sem cutover, ca
 
 ---
 
-### Fase 14: Conteúdo com o ODM M365 (e-mail, OneDrive e grupos)
+### Fase 14: Conteúdo com o ODM M365 (e-mail, OneDrive, grupos e Teams)
 
 Cada módulo tem um guia tela por tela. Aqui fica o resumo do que foi feito e provado.
 
@@ -1154,6 +1154,7 @@ Cada módulo tem um guia tela por tela. Aqui fica o resumo do que foi feito e pr
 | **E-mail** | Pré-carga, delta, passada final e Switch das três caixas do piloto | Kit de validação nas camadas de caixa; encaminhamento da origem para o destino conferido por comando; resposta a um e-mail antigo chegando no destino (X500) | [E-mail](docs/odm-m365/email.md) |
 | **OneDrive** | Pré-carga e dois deltas, com *System Account* x *Matching target account* | Hash de cada arquivo igual nos dois lados; contas de controle sem mudança | [OneDrive](docs/odm-m365/onedrive.md) |
 | **Grupos e caixas de recurso** | Listas, grupos com e-mail, caixa compartilhada e sala, criados na nuvem e no AD; Match por `mailNickname`; migração de conta e de caixa | Toolkit lado a lado: membros, FullAccess, SendAs e X500 iguais nos dois tenants | [Grupos e objetos](docs/odm-m365/grupos-e-objetos.md) |
+| **Teams** | Primeira passada em 30/11; segunda passada com Collect Statistics, Delta 1, novo provisionamento com merge para o canal privado e Delta 2 | Canais, tipos, papéis, membros do canal privado, conversas com thread e horário original e arquivos com a data original, iguais nos dois tenants | [Teams e grupos](docs/odm-m365/teams-grupos.md#2-a-segunda-passada-delta-canal-privado-e-conferência) |
 | **Power Platform** | Ambiente com Dataverse, do Validate ao cutover | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) | [Power Platform](docs/odm-m365/power-platform.md) |
 
 **O que o carve-out deste lab ensinou sobre conteúdo:**
@@ -1161,12 +1162,14 @@ Cada módulo tem um guia tela por tela. Aqui fica o resumo do que foi feito e pr
 | Situação | O que acontece |
 |---|---|
 | Objeto criado na nuvem da origem | O ODM cria no destino (Migrate) |
+| Canal privado criado depois do provisionamento | O delta não consegue levar: é preciso provisionar de novo, com merge, antes do próximo delta |
+| Autor da mensagem sem conta casada | A mensagem chega postada pela conta do destino, com o nome do autor original em negrito no texto |
 | Objeto do AD da `nexus.lab` | Já chega ao destino pela sincronização; o ODM só casa (Match). Criar por cima gera duplicado |
 | Caixa compartilhada | A conta cria o objeto; conteúdo e permissões só vêm com a migração de caixa e *Delegation* |
 | Arquivo excluído na origem depois da pré-carga | Continua no destino: o ODM copia e atualiza, mas não apaga |
 | X500 | Depende de onde o objeto é mestre: migração de caixa, comando no Exchange Online, `proxyAddresses` do AD ou regra do Entra Connect |
 
-Pendências desta fase: contatos de e-mail (o Discovery de contas não trouxe), grupo da `acme.lab` pelo Directory Sync, rótulos (Match), Teams e SharePoint.
+Pendências desta fase: contatos de e-mail (o Discovery de contas não trouxe), grupo da `acme.lab` pelo Directory Sync, rótulos (Match) e SharePoint.
 
 ---
 
@@ -1593,6 +1596,12 @@ A aba *Tasks* mostrou a sequência: Discovery com falha, Match com falha, Refres
 51. **"Synchronize x500" ligado não garante X500.** Para listas novas, a migração de contas não cria o endereço da origem. Só confiei depois de comparar por comando.
 52. **A mesma necessidade pede soluções diferentes.** O X500 de grupo do AD foi para os `proxyAddresses` do próprio AD; o de usuário precisou de regra, porque a Regra 3 bloqueia os endereços dos usuários. Quem decide é onde o objeto é mestre e quais regras já existem.
 53. **Olhar o status da ferramenta antes de uma janela.** O aviso vermelho da Quest era manutenção só na região EU; a organização do lab é US. Num cliente, a janela de corte nunca coincide com manutenção.
+54. **Canal privado novo pede provisionamento novo.** O delta cria canais padrão sozinho, mas canal privado ou compartilhado criado depois do provisionamento só migra depois de provisionar de novo, com merge.
+55. **O padrão de uma tela pode ser a armadilha.** No novo provisionamento, a opção já marcada criaria um Team duplicado com sufixo; no Migrate, o Team Membership vem desligado. Padrão de ferramenta não é padrão de projeto.
+56. **Quem não foi casado escreve emprestado.** Mensagens e arquivos de contas sem par chegam pela conta do destino, com o nome original no texto. Casar as contas de admin e de serviço evita isso e o aviso de site admin no canal privado.
+57. **Um padrão só, escrito.** Na segunda passada escolhi opções diferentes do guia da primeira sem conferir. O padrão de opções fica num lugar, e cada exceção é decisão registrada com o cliente.
+58. **Leia qual componente está fora.** "Major Service Outage" era o Desktop Update Agent, que não participa da migração de Teams. Parar tudo sem ler teria custado o dia.
+59. **Graph no PowerShell 7.** O Microsoft Graph 2.41 quebra o login no Windows PowerShell 5.1. Scripts com Graph e Exchange rodam no PowerShell 7.
 
 ---
 
@@ -1697,7 +1706,8 @@ Próximas ações:
 - [x] Migrar o OneDrive do piloto com pré-carga e deltas, conferindo pelo hash.
 - [x] Migrar listas, grupos, caixa compartilhada e sala, da nuvem e do AD, com membros, permissões e X500 conferidos.
 - [ ] Migrar contatos de e-mail e um grupo da `acme.lab` pelo Directory Sync.
-- [ ] Fazer o Match dos rótulos e migrar Teams e SharePoint.
+- [x] Migrar o Teams do piloto em duas passadas, incluindo canal privado, com a conferência completa no destino.
+- [ ] Fazer o Match dos rótulos e migrar o SharePoint.
 - [x] Migrar o `teste.acme1` da Acme para a Nexus com SID History e testar o acesso à pasta `Financeiro`.
 - [ ] Instalar o filtro de senha nos DCs e testar a sincronização de senha.
 - [ ] Criar uma VM Windows 10 ou 11 no `nexus.lab` para a fase do ODM Active Directory.
