@@ -116,6 +116,49 @@ Mais alguns detalhes:
 - Se um usuário está em **várias políticas**, as configurações não se somam: vale a da política de maior prioridade. Mais um motivo para manter uma política principal.
 - A publicação leva **até 24 horas** para chegar aos apps.
 
+### A prioridade dos rótulos
+
+A coluna **Priority** em **Sensitivity labels** é a ordem de sensibilidade: **quanto maior o número, mais sensível o Purview considera o rótulo**. Rótulos dentro de um grupo vêm logo depois da pasta do grupo.
+
+| Situação | Como a prioridade decide |
+|---|---|
+| Justificativa para baixar | Trocar por um rótulo de número **menor** conta como baixar a classificação |
+| Herança do anexo | O e-mail recebe o rótulo do anexo com o número **maior** |
+| Auto-labeling | Se duas regras querem rótulos diferentes, ganha o de número **maior** |
+| Menu do Office | Os rótulos aparecem nessa ordem |
+
+Exemplo: trocar um documento de **Confidential > All Employees** (10) para **General > Anyone** (6) é baixar a proteção, e com a justificativa ligada o Office pede o motivo.
+
+> [!WARNING]
+> Rótulo novo entra **no fim da lista**, com o número mais alto. No lab, o **Lab - Criptografado** ficou com 15, acima do Highly Confidential. Num cliente, arraste o rótulo novo para a posição certa; senão a herança e a justificativa passam a funcionar errado.
+
+As **políticas** de publicação também têm uma coluna Priority. Lá o número maior decide qual configuração vale quando o usuário está em várias políticas. São ordens diferentes: uma diz qual rótulo é mais sensível, a outra qual política manda.
+
+### A taxonomia padrão da Microsoft
+
+Os tenants costumam vir com um conjunto de rótulos padrão, e muitas empresas adotam algo bem parecido. No modelo atual (*modern label scheme*), as pastas são **grupos de rótulos**, não rótulos:
+
+| Grupo | Rótulo | O que costuma fazer |
+|---|---|---|
+| (solto) | Personal | Conteúdo pessoal. Sem proteção |
+| (solto) | Public | Pode sair para qualquer um. Sem proteção |
+| General | Anyone (unrestricted) | Uso geral. Sem criptografia |
+| General | All Employees (unrestricted) | Uso interno, sem criptografia |
+| Confidential | Anyone (unrestricted) | Confidencial, sem criptografia, para enviar a parceiros |
+| Confidential | All Employees | Criptografia para a organização |
+| Confidential | Trusted People | Criptografia com permissões escolhidas pelo usuário |
+| Highly Confidential | All Employees | Criptografia para a organização |
+| Highly Confidential | Specified People | Criptografia só para pessoas específicas |
+
+A palavra **"unrestricted"** no nome indica que o rótulo não criptografa. Mas o nome e a lista **não provam nada**: qualquer admin pode ter editado o rótulo. Para confirmar, abra o rótulo e veja a parte de **Access control**, ou rode:
+
+```powershell
+Connect-IPPSSession -UserPrincipalName <admin do tenant>
+Get-Label | Select-Object DisplayName, EncryptionEnabled
+```
+
+Depois, confira em **Label publishing policies** se os rótulos que criptografam estão publicados. Rótulo que criptografa e está publicado pode ter conteúdo protegido, e esse conteúdo entra no fluxo de rótulos da migração.
+
 ## 5. Um exemplo real: a Construtora Horizonte
 
 Uma empresa fictícia com 2.000 funcionários, para ver as peças funcionando juntas.
