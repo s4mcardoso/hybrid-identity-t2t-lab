@@ -179,6 +179,8 @@ Escolhi Skip no lab, igual ao OneDrive, para manter as duas cargas coerentes. Em
 
 A quantidade de versões é decisão de projeto: fica escrita no plano, igual no OneDrive e no Teams.
 
+Com **More versions**, a tela pede também **quais** versões levar: *Latest version and preceding versions* (padrão) ou *Latest version and daily latest from preceding days*. O próprio assistente lembra que o AutoSave cria várias versões a cada sessão de edição, então "as 5 anteriores" podem ser 5 versões de minutos atrás, quase iguais. **Uso "daily latest"**: são 5 dias diferentes, que é o que o usuário procura quando pede "a versão de segunda-feira". O *Size limit* (80 MB por padrão) faz arquivos maiores levarem só a versão atual. Veja a tela na [seção 3](#3-grupo-do-microsoft-365-sem-team).
+
 #### SP Filter Options (tela 7)
 
 ![SP Filter Options](../img/76-teams-sp-filter.png)
@@ -358,6 +360,91 @@ No destino, o mesmo print mostra os dois casos lado a lado:
 
 ---
 
+## 3. Grupo do Microsoft 365 sem Team
+
+O *Projeto Nexus - Grupo* é o caso de uma equipe que usa e-mail, calendário e arquivos do grupo, sem Teams (o "financeiro@" de muitas empresas). Ele fica na aba **M365 GROUPS** do workspace Teams e segue o mesmo fluxo: descobrir, provisionar e migrar. O Discover da aba TEAMS não traz esses grupos; cada aba tem o seu.
+
+### 3.1 Discover e o "antes"
+
+![Grupos descobertos](../img/gm-01-odm-lista.png)
+
+Rodei o Discover All, que trouxe 3 grupos. Num cliente, use **Discover from file** (CSV com IDs e nomes dos grupos da onda): a lista fica limpa e o arquivo vira registro do escopo. Nem todo grupo descoberto deve migrar:
+
+| Grupo | Estado | O que fazer |
+|---|---|---|
+| All Company | *Exists in target* | Não migrar. É o grupo padrão do Viva Engage; cada tenant tem o seu |
+| Group for Answers in Viva Engage - DO NOT... | *Discovered* | Ignorar. Grupo de sistema |
+| Projeto Nexus - Grupo | *Discovered* | O grupo do piloto |
+
+O *Collect Statistics* (com o destino e nível *Advanced*) mostrou 1 dono e 3 membros. O Comparison Report baixado depois **não incluiu o grupo** e ainda trazia os números do Teams de outro dia: confira a data da coleta antes de usar o relatório como evidência.
+
+**Dono não é membro.** O toolkit criou o grupo com o admin como dono e os Teste Nexus como membros. No Outlook da origem, o admin via "Request to join": a caixa do grupo só aparece para membros. Para ver o conteúdo sem mudar os membros antes da migração, entrei com um membro (teste.nexus1).
+
+![Dono sem acesso à caixa do grupo](../img/gm-02-origem-dono-nao-membro.png)
+
+![Caixa do grupo na origem](../img/gm-03-origem-email.png)
+
+![Arquivos do grupo na origem](../img/gm-04-origem-files.png)
+
+O "antes": 3 membros, 2 e-mails de 30/11 (o de boas-vindas e o "Teste de migracao do grupo") e o `Teste-Grupo.txt`. O arquivo aparece como modificado às 4:57 AM, mas foi criado perto das 9:57 de Brasília: o site do SharePoint estava com o fuso do Pacífico, padrão do tenant de demonstração. Num cliente brasileiro, fuso errado no site vira chamado ("meu arquivo foi editado de madrugada"); é configuração regional do site, não problema da migração.
+
+No mesmo login apareceu o aviso de encaminhamento da caixa da origem (efeito do [Switch](email.md)). **Não clique em "Turn off"**: isso desfaz o encaminhamento. O aviso entra na comunicação aos usuários.
+
+![Aviso de encaminhamento](../img/gm-12-origem-aviso-encaminhamento.png)
+
+### 3.2 Provision
+
+![Provision de grupos](../img/gm-05-provision-opcoes.png)
+
+A tela é **diferente da do Teams**, e o padrão também:
+
+| Se o grupo já existir no destino | O que faz |
+|---|---|
+| **Do not provision the group** (padrão) | Pula o grupo. Nada é criado nem misturado sem decisão |
+| **Provision a new group** (sufixo) | Cria outro com o nome original mais um sufixo |
+| **Merge with the existing group** | Junta no grupo existente |
+
+Essas opções só valem para grupo que **já existe** no destino; o nosso estava *Discovered*, então foi criado com o nome original. Marquei **Suppress Group Welcome Message**. O Provision levou 14 minutos, sem avisos.
+
+![Membros depois do Provision](../img/gm-06-destino-membros-provision.png)
+
+**O Provision não leva os membros:** no destino ficou só o MOD Administrator do destino, como dono e como membro (é a conta de serviço que o ODM adiciona ao grupo para trabalhar). Diferente do Teams, aqui os membros só chegam no Migrate. O e-mail do grupo manteve o alias (`ProjetoNexusGrupo@`) com o domínio do destino.
+
+### 3.3 Migrate
+
+![Migration Options de grupos](../img/gm-07-migrate-opcoes.png)
+
+| Opção | Marcar? | Observação |
+|---|---|---|
+| **Group Mailbox** | Sim | E-mails e calendário: o coração de um grupo sem Team |
+| **SharePoint Content** | Sim | Aqui não existe a escolha Standard ou Customized |
+| ↳ Include site level term group | Sim | Mesmo padrão do Teams |
+| **Planner** | Sim | O grupo não tinha planos, mas o padrão é marcado |
+| **Group Membership** | **Sim, sempre** | **Vem desmarcado**, igual ao Team Membership. Sem ele, os membros nunca chegam |
+
+As telas de permissões, rótulos, listas, filtro, Notification, Reporting e Summary são as mesmas da [seção 1](#migrate-o-assistente-tela-por-tela), com o mesmo padrão (rótulos desmarcados até o Match, conflito em Skip, comentários e Enterprise Keyword marcados). Não existem as telas de arquivamento nem de filtro de canais, porque grupo sem Team não tem canais nem chat. Nas versões, *More versions* com 5 e *daily latest*:
+
+![Versões](../img/gm-08-versoes.png)
+
+Template salvo: **Grupos M365 - Padrão**. A migração levou **44 minutos** e terminou **Completed**, sem avisos.
+
+### 3.4 Conferência no destino
+
+![Membros depois do Migrate](../img/gm-09-destino-membros-migrate.png)
+
+![Caixa do grupo no destino](../img/gm-10-destino-email.png)
+
+![Arquivos do grupo no destino](../img/gm-11-destino-files.png)
+
+| Item | Origem | Destino |
+|---|---|---|
+| Membros | 3 Teste Nexus | 3 Teste Nexus ✅ (mais o MOD Administrator do destino, conta do ODM) |
+| "Teste de migracao do grupo" | MOD Administrator, 30/11 | Igual ✅ (em e-mail o remetente vem no cabeçalho, sem "autor emprestado") |
+| Boas-vindas de 30/11 | Sim | Migrado ✅ |
+| Boas-vindas novo | Não | ⚠ Criado na hora do Provision, mesmo com *Suppress*: a opção evita o envio às caixas dos membros, mas o grupo registra a mensagem na própria caixa |
+| `Teste-Grupo.txt` | 4:57 AM, MOD Administrator | Igual ✅ |
+
+Na finalização, como no Teams, remova o MOD Administrator do destino dos membros e donos do grupo e deixe só os donos reais.
 
 ---
 

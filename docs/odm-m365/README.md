@@ -19,7 +19,7 @@ Na ordem em que costumam entrar no projeto:
 | 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | ✅ Concluído até o Switch; a troca da caixa antiga por contato fica para a limpeza | [E-mail](email.md) |
 | 4 | **OneDrive** | Arquivos pessoais dos usuários | ✅ Pré-carga e 2 deltas validados pelo hash | [OneDrive](onedrive.md) |
 | 4b | **Grupos e objetos** | Listas, grupos com e-mail, caixas compartilhadas e de sala, da nuvem e do AD: Match, Migrate, permissões e X500 | ✅ Validado lado a lado (membros, acessos e X500) | [Grupos e objetos](grupos-e-objetos.md) |
-| 5 | **Teams e grupos** | Teams, grupos do M365 e grupos de segurança: Provision e Migrate | ✅ Teams validado em duas passadas (inclui canal privado); grupos do M365 sem Team a documentar | [Teams e grupos](teams-grupos.md) |
+| 5 | **Teams e grupos** | Teams, grupos do M365 e grupos de segurança: Provision e Migrate | ✅ Teams validado em duas passadas (inclui canal privado) e grupo do M365 sem Team migrado e conferido | [Teams e grupos](teams-grupos.md) |
 | 6 | **SharePoint** | Sites que não são de Team | ⬜ Planejado | Em breve |
 | 7 | **Power Platform** | Ambientes, apps, fluxos e Dataverse, do Validate ao cutover | ✅ Concluído | [Power Platform](power-platform.md) |
 

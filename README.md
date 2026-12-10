@@ -1155,6 +1155,7 @@ Cada módulo tem um guia tela por tela. Aqui fica o resumo do que foi feito e pr
 | **OneDrive** | Pré-carga e dois deltas, com *System Account* x *Matching target account* | Hash de cada arquivo igual nos dois lados; contas de controle sem mudança | [OneDrive](docs/odm-m365/onedrive.md) |
 | **Grupos e caixas de recurso** | Listas, grupos com e-mail, caixa compartilhada e sala, criados na nuvem e no AD; Match por `mailNickname`; migração de conta e de caixa | Toolkit lado a lado: membros, FullAccess, SendAs e X500 iguais nos dois tenants | [Grupos e objetos](docs/odm-m365/grupos-e-objetos.md) |
 | **Teams** | Primeira passada em 30/11; segunda passada com Collect Statistics, Delta 1, novo provisionamento com merge para o canal privado e Delta 2 | Canais, tipos, papéis, membros do canal privado, conversas com thread e horário original e arquivos com a data original, iguais nos dois tenants | [Teams e grupos](docs/odm-m365/teams-grupos.md#2-a-segunda-passada-delta-canal-privado-e-conferência) |
+| **Grupo do M365 sem Team** | Discover na aba M365 GROUPS, Provision e Migrate do *Projeto Nexus - Grupo* | Membros, e-mails da caixa do grupo (autor e data originais) e arquivo iguais nos dois tenants | [Teams e grupos](docs/odm-m365/teams-grupos.md#3-grupo-do-microsoft-365-sem-team) |
 | **Power Platform** | Ambiente com Dataverse, do Validate ao cutover | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) | [Power Platform](docs/odm-m365/power-platform.md) |
 
 **O que o carve-out deste lab ensinou sobre conteúdo:**
@@ -1602,6 +1603,7 @@ A aba *Tasks* mostrou a sequência: Discovery com falha, Match com falha, Refres
 57. **Um padrão só, escrito.** Na segunda passada escolhi opções diferentes do guia da primeira sem conferir. O padrão de opções fica num lugar, e cada exceção é decisão registrada com o cliente.
 58. **Leia qual componente está fora.** "Major Service Outage" era o Desktop Update Agent, que não participa da migração de Teams. Parar tudo sem ler teria custado o dia.
 59. **Graph no PowerShell 7.** O Microsoft Graph 2.41 quebra o login no Windows PowerShell 5.1. Scripts com Graph e Exchange rodam no PowerShell 7.
+60. **Cada tipo de grupo tem o seu fluxo.** No grupo do M365 sem Team, o Provision não leva os membros (só o Migrate, com Group Membership), o padrão de colisão é "não provisionar" e dono não é membro: o dono nem vê a caixa do grupo no Outlook.
 
 ---
 
