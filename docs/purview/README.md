@@ -113,7 +113,7 @@ Mais alguns detalhes:
 
 - A política só vale para **apps do Office e e-mails**. PDF salvo pelo navegador, .txt e fotos não pedem rótulo, e arquivos antigos só são cobrados quando alguém abre e salva.
 - A localização aparece como **Exchange email**, mas isso não limita o rótulo ao e-mail: o Purview usa o Exchange como lista de pessoas (usuários com caixa e grupos com e-mail). Conta **sem caixa** não recebe a política.
-- Se um usuário está em **várias políticas**, as configurações não se somam: vale a da política de maior prioridade. Mais um motivo para manter uma política principal.
+- Se um usuário está em **várias políticas**, as regras não se somam: vale a da política de maior prioridade. Veja [A prioridade das políticas](#a-prioridade-das-políticas).
 - A publicação leva **até 24 horas** para chegar aos apps.
 
 ### A prioridade dos rótulos
@@ -132,7 +132,32 @@ Exemplo: trocar um documento de **Confidential > All Employees** (10) para **Gen
 > [!WARNING]
 > Rótulo novo entra **no fim da lista**, com o número mais alto. No lab, o **Lab - Criptografado** ficou com 15, acima do Highly Confidential. Num cliente, arraste o rótulo novo para a posição certa; senão a herança e a justificativa passam a funcionar errado.
 
-As **políticas** de publicação também têm uma coluna Priority. Lá o número maior decide qual configuração vale quando o usuário está em várias políticas. São ordens diferentes: uma diz qual rótulo é mais sensível, a outra qual política manda.
+### A prioridade das políticas
+
+As **políticas** de publicação também têm uma coluna **Priority**, e a regra é parecida: **quanto maior o número, mais forte a política**. São ordens diferentes: a dos rótulos diz qual rótulo é mais sensível; a das políticas diz qual política manda.
+
+**O que soma e o que não soma.** Quando uma pessoa está em várias políticas:
+
+| | Como funciona | Exemplo |
+|---|---|---|
+| **Rótulos** | **Somam.** A pessoa vê os rótulos de todas as políticas | Quem está nas três políticas da Nexus vê os quatro rótulos no Word |
+| **Regras de uso** (justificativa, obrigatoriedade, rótulo padrão, herança, link de ajuda) | **Não somam.** Vale só a da política de número maior | Se a política mais forte não pede justificativa, ninguém precisa justificar |
+
+Uma comparação: as políticas são avisos num mural. Todo mundo pode usar as etiquetas de todos os avisos, mas, quando os avisos têm regras diferentes, vale o que está pendurado mais em cima.
+
+**Quando a prioridade faz diferença:** só quando a pessoa está em mais de uma política **e** essas políticas têm regras diferentes. Se todas têm as mesmas regras, a ordem não muda nada.
+
+**O que muda a ordem:**
+- **Criar uma política nova:** ela entra no fim da lista, com o número mais alto, automaticamente.
+- **Mudar na mão:** nos três pontinhos da política há opções para subir ou descer na lista. Apagar uma política também faz as outras mudarem de número.
+
+**A regra prática em empresa:** a política da **empresa toda** fica embaixo (número menor) e as de **grupos especiais** ficam em cima (número maior). Exemplo: os diretores estão na "Política Geral" (padrão "Interno") e na "Política Diretoria" (padrão "Diretoria"). Com a Diretoria acima, o diretor recebe o padrão "Diretoria" e os demais continuam com "Interno".
+
+> [!WARNING]
+> **Política nova pode afrouxar regras sem ninguém perceber.** No lab, a **Lab - Criptografado Policy** do destino foi criada com todas as regras desligadas, mas as políticas antigas pediam justificativa. Como a nova entrou com a prioridade mais alta, ela passou a valer para todos, e a justificativa deixou de ser pedida. A correção foi ligar a justificativa também na nova (na origem, a política já foi criada assim).
+>
+> Antes de criar uma política, abra as que já existem, anote as regras de cada uma em **Policy settings** e repita as mesmas na nova. Política de teste não deve mudar o comportamento da empresa.
+
 
 ### A taxonomia padrão da Microsoft
 
