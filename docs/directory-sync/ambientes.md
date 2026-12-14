@@ -2,7 +2,7 @@
 
 Anotações sobre as abas de configuração de um ambiente local (*Environments > selecionar o ambiente > Settings*). Complementa os guias do [template](template.md) e do [workflow](workflow.md).
 
-**Directory Sync:** [Visão geral](README.md) · **Ambientes** · [Template](template.md) · [Workflow](workflow.md)
+**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · **Ambientes** · [Template](template.md) · [Workflow](workflow.md)
 
 ---
 
@@ -152,4 +152,4 @@ Lista cada atributo e quais templates o usam. Serve para auditoria: saber o que 
 
 ---
 
-**Directory Sync:** [Visão geral](README.md) · **Ambientes** · [Template](template.md) · [Workflow](workflow.md)
+**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · **Ambientes** · [Template](template.md) · [Workflow](workflow.md)

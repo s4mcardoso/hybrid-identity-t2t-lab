@@ -1,10 +1,10 @@
 # Guia Directory Sync: visão geral
 
-**Directory Sync:** **Visão geral** · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md)
+**Directory Sync:** **Visão geral** · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md)
 
 **Objetivo:** reunir os guias do Quest On Demand Migration Directory Sync usados no laboratório e mostrar a ordem em que cada parte entra.
 
-**Pré-requisitos:** um agente do Directory Sync em cada floresta, conectado ao Quest On Demand (instalação na [Fase 8 do README](../../README.md#fase-8-agentes-do-quest-directory-sync)), e os pré-requisitos de SID History quando ele for usado ([Fase 9](../../README.md#fase-9-pré-requisitos-do-sid-history)).
+**Pré-requisitos:** um agente do Directory Sync em cada floresta, conectado ao Quest On Demand (instalação no guia do [Agente](agente.md)), e os pré-requisitos de SID History quando ele for usado ([Fase 9](../../README.md#fase-9-pré-requisitos-do-sid-history)).
 
 ---
 
@@ -18,13 +18,14 @@ No lab, quem cria as contas da Nexus no Tenant B é o Entra Connect. O Directory
 
 ```mermaid
 flowchart LR
-    A["Ambientes<br/>um por floresta,<br/>com escopo e filtros"] --> B["Template<br/>o que sincronizar<br/>e como casar"] --> C["Workflow<br/>etapas, Test Mode<br/>e execução"]
+    Z["Agente<br/>um por floresta,<br/>registrado no portal"] --> A["Ambientes<br/>um por floresta,<br/>com escopo e filtros"] --> B["Template<br/>o que sincronizar<br/>e como casar"] --> C["Workflow<br/>etapas, Test Mode<br/>e execução"]
     classDef ok fill:#EAF3DE,stroke:#3B6D11,color:#27500A
-    class A,B,C ok
+    class Z,A,B,C ok
 ```
 
 | # | Guia | O que cobre | Status no lab |
 |---|---|---|---|
+| 0 | [Agente](agente.md) | Requisitos, conta de serviço, telas do instalador, conferência, boas práticas e problemas comuns | ✅ |
 | 1 | [Ambientes](ambientes.md) | As abas de configuração de cada ambiente: escopo de OUs, filtros, senhas e descoberta | ✅ |
 | 2 | [Template](template.md) | As opções do template `Local to Local SID History Sync` | ✅ |
 | 3 | [Workflow](workflow.md) | As etapas do workflow, as execuções em Test Mode e a migração com SID History | ✅ |
@@ -34,4 +35,4 @@ O resultado da migração com SID History (o usuário da Nexus abrindo a pasta d
 
 ---
 
-**Directory Sync:** **Visão geral** · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md)
+**Directory Sync:** **Visão geral** · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md)

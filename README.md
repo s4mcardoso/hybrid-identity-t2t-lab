@@ -603,6 +603,9 @@ $vms | Where-Object FullName -match 'ODMAD' | ForEach-Object { & $vmrun -T ws st
 
 **Objetivo:** conectar as duas florestas ao Quest On Demand, com um agente do Directory Sync em cada uma. Esses agentes são a base do Directory Sync e da migração de AD.
 
+> [!TIP]
+> O [guia do agente](docs/directory-sync/agente.md) reúne esta fase em formato de consulta: requisitos, checklist, opções de cada tela com o padrão de cliente, boas práticas e problemas comuns.
+
 > [!NOTE]
 > Nem toda parte do ODM usa agente. A migração de e-mail, OneDrive e Teams (em *Migrate > Projects*) roda na nuvem. O agente local entra quando o ODM precisa ler ou gravar no AD: Directory Sync, sincronização de senha, SID History e migração de computadores.
 
