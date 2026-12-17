@@ -55,8 +55,8 @@ flowchart TD
     classDef doing fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef todo fill:#F1EFE8,stroke:#5F5E5A,color:#444441
     classDef idea fill:#FFFFFF,stroke:#888780,stroke-dasharray:4 3,color:#444441
-    class A,B,M1,M3,M4,M6 ok
-    class C,M2,M5,F doing
+    class A,B,C,M1,M3,M4,M6 ok
+    class M2,M5,F doing
     class E,G,H todo
     class I,J idea
     style S1 fill:#FAFAF8,stroke:#D3D1C7
@@ -73,7 +73,7 @@ flowchart TD
 |---|---|---|---|
 | Fundação | 6 VMs, 2 florestas AD, DNS entre florestas, NTP e snapshots | ✅ Concluído | [Arquitetura](#arquitetura), [Fase 1](#fase-1-preparação) e [Fase 7](#fase-7-preparação-das-vms-do-quest-odm) |
 | Identidade híbrida | Dois Entra Connect Sync, `ms-DS-ConsistencyGuid` como Source Anchor e regras de transformação | ✅ Concluído | [Estratégia de identidade](#estratégia-de-identidade) e [Fases 2 a 6](#fase-2-servidor-de-origem-srv-adc-acme) |
-| Directory Sync | Agentes nas duas florestas, migração com SID History e escopo depois da migração | 🟧 Falta a sincronização de senha | [Fases 8 a 11](#fase-8-agentes-do-quest-directory-sync) e [guias](docs/directory-sync/) |
+| Directory Sync | Agentes nas duas florestas, migração com SID History e escopo depois da migração | ✅ Concluído, senha com o PPS | [Fases 8 a 11](#fase-8-agentes-do-quest-directory-sync), [guias](docs/directory-sync/) e [arquitetura do PPS](docs/directory-sync/senha-pps.md) |
 | ODM M365: contas | Discovery por arquivo, Match por `immutableId` e Map from File | ✅ Concluído | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) |
 | ODM M365: conteúdo | Rótulos, e-mail, OneDrive, grupos, caixas de recurso, Teams e SharePoint | 🟧 E-mail, OneDrive, grupos, caixas de recurso e Teams concluídos; faltam rótulos e SharePoint | [Visão geral do ODM M365](docs/odm-m365/README.md), com um guia por módulo, e [Fase 14](#fase-14-conteúdo-com-o-odm-m365-e-mail-onedrive-grupos-e-teams) |
 | ODM M365: Power Platform | Do consentimento ao cutover, com a investigação do erro BAP | ✅ Concluído | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) e [guia](docs/odm-m365/power-platform.md) |
@@ -1714,7 +1714,7 @@ Próximas ações:
 - [x] Migrar o Teams do piloto em duas passadas, incluindo canal privado, com a conferência completa no destino.
 - [ ] Fazer o Match dos rótulos e migrar o SharePoint.
 - [x] Migrar o `teste.acme1` da Acme para a Nexus com SID History e testar o acesso à pasta `Financeiro`.
-- [ ] Instalar o filtro de senha nos DCs e testar a sincronização de senha.
+- [x] Instalar o filtro de senha no DC de origem e testar a sincronização de senha com o PPS ([arquitetura e montagem](docs/directory-sync/senha-pps.md)).
 - [ ] Criar uma VM Windows 10 ou 11 no `nexus.lab` para a fase do ODM Active Directory.
 - [x] Migrar um ambiente do Power Platform com o ODM, do Validate ao cutover.
 - [ ] Montar o cenário 2 (fusão) e documentar as diferenças em relação ao carve-out.
