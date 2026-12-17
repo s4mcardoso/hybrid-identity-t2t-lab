@@ -6,7 +6,7 @@
 
 **Pré-requisitos:** agentes do Directory Sync nas duas florestas ([Agente](agente.md)), ambientes `Acme-AD` e `Nexus-AD` configurados ([Ambientes](ambientes.md)) e o workflow `Acme para Nexus - SID History` com o `teste.acme1` casado (*Matched*) ([Workflow](workflow.md)).
 
-**Status no lab:** ✅ Concluído em 17/12/2026. Troca de senha no DC01 às 14:01 e `PasswordLastSet` atualizado no DC02 às 14:01:32.
+**Status no lab:** ✅ Concluído em 17/12/2026. Troca de senha no DC01 às 14:01 e `PasswordLastSet` atualizado no DC02 às 14:01:32. Login de `NEXUS\teste.acme1` com a senha nova testado com sucesso no mesmo dia.
 
 ---
 
@@ -338,7 +338,7 @@ Get-ADUser teste.acme1 -Server DC02-NEXUS.nexus.lab -Properties PasswordLastSet 
 | 1 | Lê a conta `teste.acme1` direto no DC02, trazendo a data da última troca de senha | Leitura |
 | 2 | Mostra o nome, a OU e o `PasswordLastSet`. Esperado: alguns segundos depois da troca no DC01 | Leitura |
 
-A prova final é entrar no `SRV-ODMAD-NEXUS` como `NEXUS\teste.acme1` com a senha nova.
+A prova final é entrar no `SRV-ODMAD-NEXUS` como `NEXUS\teste.acme1` com a senha nova. No lab, em 17/12/2026, esse login funcionou com a senha trocada no DC01.
 
 ---
 
