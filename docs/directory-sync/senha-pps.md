@@ -41,7 +41,7 @@ flowchart LR
 
     subgraph ACME["Floresta acme.lab (origem)"]
         direction TB
-        DC01["<b>DC01-ACME</b><br/>192.168.150.10<br/>Filtro QDSPwFilter no LSA<br/>Relay QDSPwChangeRelayService"]
+        DC01["<b>DC01-ACME</b><br/>192.168.150.10<br/>Filtro QDSPwFilter no LSA<br/>Relay QDSPwChangeRelayService<br/>Registro: HKLM\SOFTWARE\Quest\PwCopy<br/>ChangePropServer = SRV-ODM-ACME.acme.lab"]
         subgraph SRV["SRV-ODM-ACME · 192.168.150.12 (VM SRV-ODMAD-Acme)"]
             direction TB
             API["IIS · site <b>QDSPwChangeAPI</b><br/>https 443<br/>cert CN=SRV-ODM-ACME.acme.lab"]
@@ -65,7 +65,7 @@ flowchart LR
     end
 
     U --> DC01
-    DC01 == "1 e 2. acha o servidor e manda<br/>a senha nova · HTTPS 443" ==> API
+    DC01 == "1. lê ChangePropServer<br/>2. manda a senha nova · HTTPS 443" ==> API
     API --> SVC
     CFG -. "floresta, domínio, GC,<br/>DC e cert LDAPS" .-> SVC
     SVC -- "3. qual é a conta no destino?<br/>HTTPS 443 + token" --> PW
@@ -93,7 +93,7 @@ flowchart LR
 |---|---|---|
 | Filtro de senha `QDSPwFilter` | `DC01-ACME.acme.lab` | Carregado pelo LSA no boot. Recebe a senha nova de toda troca feita no DC |
 | Relay (evento `QDSPwChangeRelayService`) | `DC01-ACME.acme.lab` | Envia a senha ao servidor do PPS e registra no log *Application* do DC: *"Relaying password change for teste.acme1@acme.lab ... to server SRV-ODM-ACME.acme.lab"* |
-| Como o DC01 acha o servidor | **Não confirmado** | A zona `acme.lab` **não tem** registro SRV do PPS (conferido em 17/12 com `Get-DnsServerResourceRecord` filtrando `qdspw`: nada). Mesmo assim o relay chegou ao `SRV-ODM-ACME`. Não achei fonte da Quest que diga de onde o filtro tira o endereço; a suposição é que foi informado na instalação do filtro |
+| Valor de registro `ChangePropServer` | `DC01-ACME.acme.lab`, em `HKLM\SOFTWARE\Quest\PwCopy` | Diz ao filtro para qual servidor mandar a senha. No lab: `SRV-ODM-ACME.acme.lab` (verificado no lab em 17/12). A zona `acme.lab` não tem registro SRV do PPS |
 | Site IIS `QDSPwChangeAPI` | `SRV-ODM-ACME`, https 443 | Porta de entrada da senha vinda do DC01. O DC01 precisa confiar no certificado `CN=SRV-ODM-ACME.acme.lab` |
 | Serviço `QDSPwChangeService` | `SRV-ODM-ACME`, `C:\Program Files\Quest\DS Password Change Service` | Consulta o par de contas na nuvem e grava a senha no destino |
 | Site IIS `QDSPwChange` | `SRV-ODM-ACME`, http 4433 | Página *Quest Password Propagation Server Configuration*: onde se cadastra a floresta de destino. Exige autenticação do Windows |
@@ -119,6 +119,7 @@ sequenceDiagram
 
     U->>DC01: troca a senha (Ctrl+Alt+Del ou Set-ADAccountPassword)
     DC01->>DC01: LSA chama o QDSPwFilter com a senha nova
+    DC01->>DC01: lê o servidor do PPS no registro (PwCopy\ChangePropServer)
     DC01->>API: relay da senha por HTTPS 443
     Note over DC01: evento QDSPwChangeRelayService<br/>"Relaying password change ... to server SRV-ODM-ACME"
     API->>SVC: entrega a troca ao serviço
@@ -275,7 +276,17 @@ Get-DnsServerResourceRecord -ZoneName acme.lab -RRType SRV | Where HostName -mat
 | 1 | Lista os registros SRV da zona `acme.lab` e fica com os que têm `qdspw` no nome | Leitura |
 | 2 | Mostra o nome, a data e o servidor de destino de cada um. No lab não voltou nada | Leitura |
 
-Como o filtro acha o servidor sem esse registro está **não confirmado**: não achei fonte da Quest sobre isso. A suposição é que o endereço foi informado na instalação do filtro.
+O filtro acha o servidor por um valor no registro do próprio DC01 (verificado no lab em 17/12):
+
+```powershell
+Get-ItemProperty HKLM:\SOFTWARE\Quest\PwCopy | Select ChangePropServer
+```
+
+| Linha | O que faz | Tipo |
+|---|---|---|
+| 1 | Lê a chave `HKLM\SOFTWARE\Quest\PwCopy` do registro do DC01 e mostra só o valor `ChangePropServer`, que é o servidor do PPS para onde o filtro manda a senha. Esperado no lab: `SRV-ODM-ACME.acme.lab` | Leitura |
+
+Se esse valor estiver vazio ou apontar para outro servidor, o relay não chega ao `QDSPwChangeAPI`.
 
 ### 5.3. Filtro de senha no DC01
 
@@ -340,7 +351,7 @@ Entre 16 e 17/12, o DC01 relayava a senha e a API respondia 200, mas o `Password
 ```mermaid
 flowchart TD
     S["Senha trocada no DC01<br/>não chega no DC02"] --> Q1{"Evento de relay<br/>no DC01?"}
-    Q1 -- Não --> R1["Filtro, endereço do servidor<br/>ou confiança no cert da 443"]
+    Q1 -- Não --> R1["Filtro, ChangePropServer no registro<br/>ou confiança no cert da 443"]
     Q1 -- "Sim (11:44)" --> Q2{"teste.acme1 Matched<br/>no workflow?"}
     Q2 -- "Não (Matched 0)" --> R2["UPN difere entre as florestas.<br/>Match só por sAMAccountName"]
     Q2 -- "Sim (13:06)" --> Q3{"Stage diz<br/>No object changes"}
