@@ -42,7 +42,6 @@ flowchart LR
     subgraph ACME["Floresta acme.lab (origem)"]
         direction TB
         DC01["<b>DC01-ACME</b><br/>192.168.150.10<br/>Filtro QDSPwFilter no LSA<br/>Relay QDSPwChangeRelayService"]
-        DNS["DNS acme.lab<br/>SRV _qdspwchange._https"]
         subgraph SRV["SRV-ODM-ACME · 192.168.150.12 (VM SRV-ODMAD-Acme)"]
             direction TB
             API["IIS · site <b>QDSPwChangeAPI</b><br/>https 443<br/>cert CN=SRV-ODM-ACME.acme.lab"]
@@ -66,8 +65,7 @@ flowchart LR
     end
 
     U --> DC01
-    DC01 -. "1. acha o servidor" .-> DNS
-    DC01 == "2. senha nova · HTTPS 443" ==> API
+    DC01 == "1 e 2. acha o servidor e manda<br/>a senha nova · HTTPS 443" ==> API
     API --> SVC
     CFG -. "floresta, domínio, GC,<br/>DC e cert LDAPS" .-> SVC
     SVC -- "3. qual é a conta no destino?<br/>HTTPS 443 + token" --> PW
@@ -81,13 +79,13 @@ flowchart LR
     classDef pps fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef agent fill:#F1EFE8,stroke:#5F5E5A,color:#444441
     classDef cloud fill:#EAF3DE,stroke:#3B6D11,color:#27500A
-    class DC01,DC02,DNS dc
+    class DC01,DC02 dc
     class API,SVC,CFG,LOG pps
     class AGA,AGN agent
     class WF,PW cloud
 ```
 
-**Legenda:** azul, controladores de domínio e DNS · laranja, peças do PPS · cinza, agentes do Directory Sync · verde, nuvem da Quest. Linha grossa: caminho da senha. Linha fina: consulta ou configuração.
+**Legenda:** azul, controladores de domínio · laranja, peças do PPS · cinza, agentes do Directory Sync · verde, nuvem da Quest. Linha grossa: caminho da senha. Linha fina: consulta ou configuração.
 
 ### O que cada peça faz
 
@@ -95,7 +93,7 @@ flowchart LR
 |---|---|---|
 | Filtro de senha `QDSPwFilter` | `DC01-ACME.acme.lab` | Carregado pelo LSA no boot. Recebe a senha nova de toda troca feita no DC |
 | Relay (evento `QDSPwChangeRelayService`) | `DC01-ACME.acme.lab` | Envia a senha ao servidor do PPS e registra no log *Application* do DC: *"Relaying password change for teste.acme1@acme.lab ... to server SRV-ODM-ACME.acme.lab"* |
-| Registro SRV `_qdspwchange._https` | DNS da `acme.lab` | Como o filtro descobre o endereço do servidor do PPS |
+| Como o DC01 acha o servidor | **Não confirmado** | A zona `acme.lab` **não tem** registro SRV do PPS (conferido em 17/12 com `Get-DnsServerResourceRecord` filtrando `qdspw`: nada). Mesmo assim o relay chegou ao `SRV-ODM-ACME`. Não achei fonte da Quest que diga de onde o filtro tira o endereço; a suposição é que foi informado na instalação do filtro |
 | Site IIS `QDSPwChangeAPI` | `SRV-ODM-ACME`, https 443 | Porta de entrada da senha vinda do DC01. O DC01 precisa confiar no certificado `CN=SRV-ODM-ACME.acme.lab` |
 | Serviço `QDSPwChangeService` | `SRV-ODM-ACME`, `C:\Program Files\Quest\DS Password Change Service` | Consulta o par de contas na nuvem e grava a senha no destino |
 | Site IIS `QDSPwChange` | `SRV-ODM-ACME`, http 4433 | Página *Quest Password Propagation Server Configuration*: onde se cadastra a floresta de destino. Exige autenticação do Windows |
@@ -242,38 +240,42 @@ New-SelfSignedCertificate -DnsName "SRV-ODM-ACME.acme.lab" -CertStoreLocation "C
 
 Depois da instalação ficam dois sites no IIS: `QDSPwChangeAPI` (https 443) e `QDSPwChange` (http 4433), e o serviço `QDSPwChangeService`.
 
-O DC01 precisa confiar no certificado do `SRV-ODM-ACME`. Como a 445 estava fechada, o certificado foi pego pela própria 443, no console do DC01:
+O DC01 precisa confiar no certificado do `SRV-ODM-ACME`. Como a 445 estava fechada, o certificado foi pego pela própria 443. Comandos rodados no console do DC01 (tirados do histórico do PowerShell):
 
 ```powershell
-$tcp = New-Object System.Net.Sockets.TcpClient("SRV-ODM-ACME.acme.lab", 443)
-$ssl = New-Object System.Net.Security.SslStream($tcp.GetStream(), $false, { $true })
-$ssl.AuthenticateAsClient("SRV-ODM-ACME.acme.lab")
-[System.IO.File]::WriteAllBytes("C:\Temp\srv-odm-acme.cer", $ssl.RemoteCertificate.Export("Cert"))
-$ssl.Dispose(); $tcp.Close()
-Import-Certificate -FilePath "C:\Temp\srv-odm-acme.cer" -CertStoreLocation "Cert:\LocalMachine\Root"
+Test-NetConnection SRV-ODM-ACME -Port 443
+$tcp = New-Object Net.Sockets.TcpClient('SRV-ODM-ACME.acme.lab',443)
+$ssl = New-Object Net.Security.SslStream($tcp.GetStream(),$false,{$true})
+$ssl.AuthenticateAsClient('SRV-ODM-ACME.acme.lab')
+[IO.File]::WriteAllBytes('C:\Temp\srv-odm-acme.cer',$ssl.RemoteCertificate.Export('Cert'))
+Import-Certificate -FilePath C:\Temp\srv-odm-acme.cer -CertStoreLocation Cert:\LocalMachine\Root
 ```
 
 | Linha | O que faz | Tipo |
 |---|---|---|
-| 1 | Abre a conexão na 443 do servidor do PPS | Leitura |
-| 2 | Prepara o TLS aceitando qualquer certificado (`{ $true }`), só para conseguir ler o certificado que ainda não é confiável | Leitura |
-| 3 | Faz o aperto de mão e recebe o certificado | Leitura |
-| 4 | Salva a parte pública do certificado em `C:\Temp\srv-odm-acme.cer` | **Escrita** (cria o arquivo) |
-| 5 | Fecha a conexão | Leitura |
+| 1 | Testa se a porta 443 do servidor do PPS responde (`TcpTestSucceeded : True`) | Leitura |
+| 2 | Abre a conexão na 443 do servidor do PPS | Leitura |
+| 3 | Prepara o TLS aceitando qualquer certificado (`{$true}`), só para conseguir ler um certificado que o DC01 ainda não confia | Leitura |
+| 4 | Faz o aperto de mão TLS e recebe o certificado. Sem esta linha o `RemoteCertificate` fica vazio. Ela não apareceu na busca do histórico (o filtro procurava `SslStream`, `443` e `Cert`, e ela não tem nenhum dos três), mas é obrigatória para a linha 5 funcionar | Leitura |
+| 5 | Salva a parte pública do certificado em `C:\Temp\srv-odm-acme.cer` | **Escrita** (cria o arquivo) |
 | 6 | Coloca o certificado nas Raízes Confiáveis do DC01 | **Escrita** |
 
 > [!WARNING]
-> O `{ $true }` desliga a validação só nesse teste, para buscar o certificado. Antes de importar, confira se o thumbprint do arquivo é o mesmo que aparece no IIS do servidor. Em produção o certificado vem de uma CA e nada disso é necessário.
+> O `{$true}` desliga a validação só nesse teste, para buscar o certificado. Antes de importar, confira se o thumbprint do arquivo é o mesmo que aparece no IIS do servidor. Em produção o certificado vem de uma CA e nada disso é necessário.
 
-Por fim, conferir se o registro SRV existe na zona da `acme.lab`. É por ele que o filtro acha o servidor:
+Sobre o registro SRV: o roteiro do lab previa um registro `_qdspwchange._https` na zona da `acme.lab`, mas ele **não existe** no lab e o PPS funcionou assim mesmo. Para conferir no DC01:
 
 ```powershell
-Resolve-DnsName -Type SRV _qdspwchange._https.acme.lab
+Get-DnsServerResourceRecord -ZoneName acme.lab -RRType SRV | Where HostName -match 'qdspw' |
+    Select HostName, Timestamp, @{n='Destino';e={$_.RecordData.DomainName}}
 ```
 
 | Linha | O que faz | Tipo |
 |---|---|---|
-| 1 | Consulta o registro SRV do PPS. Esperado: `SRV-ODM-ACME.acme.lab` na porta 443 | Leitura |
+| 1 | Lista os registros SRV da zona `acme.lab` e fica com os que têm `qdspw` no nome | Leitura |
+| 2 | Mostra o nome, a data e o servidor de destino de cada um. No lab não voltou nada | Leitura |
+
+Como o filtro acha o servidor sem esse registro está **não confirmado**: não achei fonte da Quest sobre isso. A suposição é que o endereço foi informado na instalação do filtro.
 
 ### 5.3. Filtro de senha no DC01
 
@@ -338,7 +340,7 @@ Entre 16 e 17/12, o DC01 relayava a senha e a API respondia 200, mas o `Password
 ```mermaid
 flowchart TD
     S["Senha trocada no DC01<br/>não chega no DC02"] --> Q1{"Evento de relay<br/>no DC01?"}
-    Q1 -- Não --> R1["Filtro, SRV _qdspwchange<br/>ou confiança no cert da 443"]
+    Q1 -- Não --> R1["Filtro, endereço do servidor<br/>ou confiança no cert da 443"]
     Q1 -- "Sim (11:44)" --> Q2{"teste.acme1 Matched<br/>no workflow?"}
     Q2 -- "Não (Matched 0)" --> R2["UPN difere entre as florestas.<br/>Match só por sAMAccountName"]
     Q2 -- "Sim (13:06)" --> Q3{"Stage diz<br/>No object changes"}
