@@ -2,7 +2,7 @@
 
 Anotações que fiz enquanto montava o workflow `Acme para Nexus - SID History` no laboratório. Complementa o [guia do template](template.md).
 
-**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · **Workflow**
+**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · **Workflow** · [Senha (PPS)](senha-pps.md)
 
 ---
 
@@ -378,4 +378,4 @@ O teste foi feito no servidor membro e não no DC, porque um usuário comum não
 
 ---
 
-**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · **Workflow**
+**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · **Workflow** · [Senha (PPS)](senha-pps.md)
