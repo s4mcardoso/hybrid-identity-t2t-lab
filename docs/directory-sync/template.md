@@ -2,7 +2,7 @@
 
 Anotações que fiz enquanto montava o template `Local to Local SID History Sync` no laboratório. A ideia é ter um lugar para consultar o que cada opção faz e em que situação usar.
 
-**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · **Template** · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md)
+**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · **Template** · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md) · [Senha (Modern)](senha-modern.md)
 
 ---
 
@@ -384,4 +384,4 @@ O template só é salvo no Finish. Depois de salvo, cada seção tem um botão E
 
 ---
 
-**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · **Template** · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md)
+**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · **Template** · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md) · [Senha (Modern)](senha-modern.md)

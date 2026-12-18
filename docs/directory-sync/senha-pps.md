@@ -1,12 +1,15 @@
 # Guia Directory Sync: sincronização de senha com o Password Propagation Service (PPS)
 
-**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · **Senha (PPS)**
+**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · **Senha (PPS)** · [Senha (Modern)](senha-modern.md)
 
 **Objetivo:** mostrar como o Password Propagation Service (PPS) da Quest funciona no laboratório: quais peças existem, em qual máquina cada uma roda, por onde a senha passa da `acme.lab` até a `nexus.lab`, como foi montado e como foi resolvido o problema da senha que não chegava.
 
 **Pré-requisitos:** agentes do Directory Sync nas duas florestas ([Agente](agente.md)), ambientes `Acme-AD` e `Nexus-AD` configurados ([Ambientes](ambientes.md)) e o workflow `Acme para Nexus - SID History` com o `teste.acme1` casado (*Matched*) ([Workflow](workflow.md)).
 
 **Status no lab:** ✅ Concluído em 17/12/2026. Troca de senha no DC01 às 14:01 e `PasswordLastSet` atualizado no DC02 às 14:01:32. Login de `NEXUS\teste.acme1` com a senha nova testado com sucesso no mesmo dia.
+
+> [!NOTE]
+> Em 17 e 18/12/2026 o PPS foi **removido** do lab e trocado pelo Modern Password Sync. Este guia fica como registro de como o PPS funciona. A remoção e a montagem do Modern estão em [Senha (Modern)](senha-modern.md).
 
 ---
 
@@ -452,4 +455,4 @@ Get-WinEvent -LogName Application -MaxEvents 200 |
 
 ---
 
-**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · **Senha (PPS)**
+**Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · **Senha (PPS)** · [Senha (Modern)](senha-modern.md)

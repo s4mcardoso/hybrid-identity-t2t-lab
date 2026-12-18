@@ -73,7 +73,7 @@ flowchart TD
 |---|---|---|---|
 | Fundação | 6 VMs, 2 florestas AD, DNS entre florestas, NTP e snapshots | ✅ Concluído | [Arquitetura](#arquitetura), [Fase 1](#fase-1-preparação) e [Fase 7](#fase-7-preparação-das-vms-do-quest-odm) |
 | Identidade híbrida | Dois Entra Connect Sync, `ms-DS-ConsistencyGuid` como Source Anchor e regras de transformação | ✅ Concluído | [Estratégia de identidade](#estratégia-de-identidade) e [Fases 2 a 6](#fase-2-servidor-de-origem-srv-adc-acme) |
-| Directory Sync | Agentes nas duas florestas, migração com SID History e escopo depois da migração | ✅ Concluído, senha com o PPS | [Fases 8 a 11](#fase-8-agentes-do-quest-directory-sync), [guias](docs/directory-sync/) e [arquitetura do PPS](docs/directory-sync/senha-pps.md) |
+| Directory Sync | Agentes nas duas florestas, migração com SID History e escopo depois da migração | ✅ Concluído, senha com o Modern (PPS testado e removido) | [Fases 8 a 11](#fase-8-agentes-do-quest-directory-sync), [guias](docs/directory-sync/), [arquitetura do PPS](docs/directory-sync/senha-pps.md) e [troca para o Modern](docs/directory-sync/senha-modern.md) |
 | ODM M365: contas | Discovery por arquivo, Match por `immutableId` e Map from File | ✅ Concluído | [Fase 12](#fase-12-piloto-do-odm-m365-preparação-discovery-e-match) |
 | ODM M365: conteúdo | Rótulos, e-mail, OneDrive, grupos, caixas de recurso, Teams e SharePoint | 🟧 E-mail, OneDrive, grupos, caixas de recurso e Teams concluídos; faltam rótulos e SharePoint | [Visão geral do ODM M365](docs/odm-m365/README.md), com um guia por módulo, e [Fase 14](#fase-14-conteúdo-com-o-odm-m365-e-mail-onedrive-grupos-e-teams) |
 | ODM M365: Power Platform | Do consentimento ao cutover, com a investigação do erro BAP | ✅ Concluído | [Fase 13](#fase-13-power-platform-com-o-odm-m365-cenário-carve-out) e [guia](docs/odm-m365/power-platform.md) |
@@ -1715,6 +1715,7 @@ Próximas ações:
 - [ ] Fazer o Match dos rótulos e migrar o SharePoint.
 - [x] Migrar o `teste.acme1` da Acme para a Nexus com SID History e testar o acesso à pasta `Financeiro`.
 - [x] Instalar o filtro de senha no DC de origem e testar a sincronização de senha com o PPS ([arquitetura e montagem](docs/directory-sync/senha-pps.md)).
+- [x] Trocar o PPS pelo Modern Password Sync, com filtro no DC01 e no DC02, e testar a senha na `nexus.lab` ([troca para o Modern](docs/directory-sync/senha-modern.md)).
 - [ ] Criar uma VM Windows 10 ou 11 no `nexus.lab` para a fase do ODM Active Directory.
 - [x] Migrar um ambiente do Power Platform com o ODM, do Validate ao cutover.
 - [ ] Montar o cenário 2 (fusão) e documentar as diferenças em relação ao carve-out.
