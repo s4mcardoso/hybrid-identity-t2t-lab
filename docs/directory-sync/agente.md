@@ -1,6 +1,6 @@
 # Guia Directory Sync: instalação do agente
 
-**Directory Sync:** [Visão geral](README.md) · **Agente** · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md)
+**Directory Sync:** [Visão geral](README.md) · **Agente** · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md) · [Senha (Modern)](senha-modern.md)
 
 **Objetivo:** instalar e conectar o agente do Quest Directory Sync em cada floresta, com os requisitos, as opções de cada tela do instalador, a conferência e os cuidados que valem em cliente.
 
@@ -194,4 +194,4 @@ Se precisar trocar a conta principal depois (domínio, GC, usuário e senha), a 
 
 **Próximo:** [Ambientes](ambientes.md), as abas de configuração de cada ambiente. Os pré-requisitos de SID History (grupo `$$$`, auditoria e registro no PDC) estão na [Fase 9 do README](../../README.md#fase-9-pré-requisitos-do-sid-history).
 
-**Directory Sync:** [Visão geral](README.md) · **Agente** · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md)
+**Directory Sync:** [Visão geral](README.md) · **Agente** · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md) · [Senha (Modern)](senha-modern.md)
