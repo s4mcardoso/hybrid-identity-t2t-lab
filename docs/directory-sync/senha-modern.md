@@ -2,7 +2,7 @@
 
 **Directory Sync:** [Visão geral](README.md) · [Agente](agente.md) · [Ambientes](ambientes.md) · [Template](template.md) · [Workflow](workflow.md) · [Senha (PPS)](senha-pps.md) · **Senha (Modern)**
 
-**Status no lab:** ✅ Concluído em 18/12/2026. Reset de senha do `teste.acme1` no DC01 às 15:01:03 e `PasswordLastSet` atualizado no DC02 às 15:02:59 (cerca de 2 minutos). Senha nova validada na `nexus.lab`.
+**Status no lab:** ✅ Concluído em 18/12/2026. Reset de senha do `teste.acme1` no DC01 às 15:01:03 e `PasswordLastSet` atualizado no DC02 às 15:02:59 (cerca de 2 minutos). Senha nova validada na `nexus.lab` com `ValidateCredentials` e com logon no console do `SRV-ODMAD-Nexus`.
 
 ## Como ler as marcações
 
@@ -119,7 +119,7 @@ sequenceDiagram
 - **[Lab]** Nos dois DCs, `DefaultDomainSupportedEncTypes`, `RC4DefaultDisablementPhase` e `RunAsPPL` estavam vazios (padrão do Windows), e o Modern **funcionou** (Passo 6).
 
 > [!IMPORTANT]
-> O resultado do lab é uma observação, não uma garantia. A validação foi feita com `ValidateCredentials`, que pode autenticar por NTLM, e o NTLM usa exatamente o hash NT que o Modern copia **[Dedução]**. Isso não prova que um logon **Kerberos** com AES funcionaria. Para um cliente, vale o alerta da Quest: confirmar o RC4 com a Quest e com a segurança antes de escolher o Modern.
+> O resultado do lab é uma observação, não uma garantia. A primeira validação foi com `ValidateCredentials`, que pode autenticar por NTLM, e o NTLM usa exatamente o hash NT que o Modern copia **[Dedução]**. Depois, o logon no console do `SRV-ODMAD-Nexus` como `NEXUS\teste.acme1` com a senha nova também funcionou **[Lab]**. Logon interativo em servidor membro normalmente usa Kerberos, mas o tipo de criptografia do ticket não foi conferido (evento 4768 no DC02, campo *Ticket Encryption Type*: `0x17` é RC4, `0x12` é AES256) **[Dedução]**. Para um cliente, vale o alerta da Quest: confirmar o RC4 com a Quest e com a segurança antes de escolher o Modern.
 
 ### 1.7. A troca de senha sempre passa por um DC
 
@@ -379,10 +379,10 @@ $ctx.Dispose()
 | 4 | Pergunta ao DC se a senha está certa. Responde `True` ou `False` | Leitura (mas uma senha errada conta como tentativa e pode bloquear a conta) |
 | 5 | Fecha a conexão | Leitura |
 
-No lab: `True` **[Lab]**.
+No lab: `True` **[Lab]**. Em seguida, o logon no console do `SRV-ODMAD-Nexus` (servidor membro) como `NEXUS\teste.acme1` com a senha nova também funcionou **[Lab]**.
 
 > [!NOTE]
-> Tentar entrar como `teste.acme1` na **tela de logon do DC02** falha com *"The sign-in method you're trying to use isn't allowed"*. É esperado: usuário comum não tem direito de logon local em controlador de domínio. Não é problema da senha. Por isso a validação foi feita com `ValidateCredentials`. Outra opção é logar numa estação ou servidor membro da `nexus.lab`.
+> Tentar entrar como `teste.acme1` na **tela de logon do DC02** falha com *"The sign-in method you're trying to use isn't allowed"*. É esperado: usuário comum não tem direito de logon local em controlador de domínio. Não é problema da senha. Por isso a validação foi feita com `ValidateCredentials`. Outra opção é logar numa estação ou servidor membro da `nexus.lab`, como foi feito no `SRV-ODMAD-Nexus`.
 
 **4. Logs (opcional).** Nos DCs, os logs do filtro:
 
