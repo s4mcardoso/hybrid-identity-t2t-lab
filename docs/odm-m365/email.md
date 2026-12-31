@@ -6,6 +6,9 @@
 
 **Pré-requisitos:** contas casadas ([Contas](contas.md)), licença com Exchange Online nos dois lados, rótulos resolvidos se houver criptografia ([Rótulos](rotulos.md)) e a [foto do destino](README.md#4-validação-a-foto-do-destino-antes-de-migrar) tirada com o kit de validação. Em contas sincronizadas do AD local, o X500 precisa vir pelo Entra Connect ([guia do Entra Connect](../entra-connect/regras-e-x500.md#6-o-caso-do-x500)).
 
+> [!CAUTION]
+> **Antes da pré-carga e do Switch, confira nos DOIS tenants se o encaminhamento externo está liberado**, em *Remote domains* e na *política de spam de saída*. O ODM pode mostrar *Completed* e o e-mail não chegar. Prove com um envio real. Detalhes na [seção 7](#7-o-encaminhamento-entre-tenants-provar-que-o-e-mail-chega).
+
 ---
 
 ## 1. Migrate Mail: o assistente tela por tela
@@ -211,6 +214,7 @@ Durante o projeto o usuário tem duas caixas: a da origem, que ele usa, e a do d
 | Corte | Tarefa de Switch Mailboxes, que inverte para **From source to target** |
 | Fim do projeto | Remove, para limpar o encaminhamento quando a origem for desligada |
 | Domínio compartilhado ou movido no corte | Domínio personalizado com o .onmicrosoft.com |
+| Nova passada em caixa que **já passou pelo Switch** | **Manage desmarcado**, para não inverter o encaminhamento ([o caso do lab](#72-o-encaminhamento-invertido-depois-do-switch)) |
 
 ### Mail Folders (tela 7)
 
@@ -454,7 +458,7 @@ Mesmo com o Safe Sender ligado, a passada final foi mais rápida que o delta, po
 
 **Objetivo:** fazer o e-mail que ainda chega na caixa da origem seguir para a caixa do destino, que passa a ser a caixa de verdade do usuário.
 
-**Pré-requisitos:** passada final concluída e o usuário avisado de que vai trabalhar no destino a partir de agora.
+**Pré-requisitos:** passada final concluída, o usuário avisado de que vai trabalhar no destino a partir de agora e o encaminhamento externo **liberado na origem** ([seção 7](#7-o-encaminhamento-entre-tenants-provar-que-o-e-mail-chega)).
 
 ### 4.1 Por que o Switch existe
 
@@ -556,6 +560,9 @@ Kit de validação, camada **Caixa** apenas (toolkit, opção 11, depois 4 *Vali
 
 As contagens de itens confirmam a lição do delta. O Teste Nexus 2, aberto no destino para o teste do X500, passou de 28 itens na origem para 119 no destino: o primeiro acesso configurou idioma e fuso e criou itens de sistema, como já tinha acontecido com o Teste Nexus 1 na origem. O Teste Nexus 3, que ninguém abriu, ficou em 27 contra 28. Por isso a contagem fica como informação no kit, e não como OK ou falha.
 
+> [!IMPORTANT]
+> **Esta validação confere a configuração, não a entrega.** Tudo acima estava certo, e mesmo assim o e-mail mandado para o endereço antigo não chegava, como um envio real mostrou em 29/12. O teste de envio faz parte da validação depois do Switch: [seção 7](#7-o-encaminhamento-entre-tenants-provar-que-o-e-mail-chega).
+
 ### 6.1 Lições do corte
 
 1. **O Switch não desliga nada.** Ele troca o caminho do e-mail. A origem continua existindo até a limpeza.
@@ -563,6 +570,205 @@ As contagens de itens confirmam a lição do delta. O Teste Nexus 2, aberto no d
 3. **Domínio personalizado é decisão do corte.** Em branco funciona quando o SMTP principal do destino roteia sozinho. Se o domínio próprio muda de tenant, use o `.onmicrosoft.com`.
 4. **Teste o X500 com e-mail criado na origem.** Um e-mail criado no destino não prova nada, porque já nasce com endereço do destino.
 5. **Uma evidência visual e uma por comando.** O teste no Outlook mostra que funciona para o usuário; o kit mostra por que funciona.
+
+---
+
+## 7. O encaminhamento entre tenants: provar que o e-mail chega
+
+**Status:** ✅ Origem para destino (depois do Switch) provado com envio real em 30/12/2026. 🟧 Destino para origem (antes do Switch): bloqueio provado e primeira trava liberada; **falta liberar a segunda e confirmar a entrega** ([seção 7.4](#74-o-sentido-contrário-destino-para-a-origem-em-andamento)).
+
+### Objetivo
+
+Garantir que o e-mail mandado para a caixa que o usuário **não** abre chegue na caixa que ele abre, nos dois momentos do projeto. A validação da [seção 6](#6-a-validação-depois-do-switch) conferiu a **configuração** e deu tudo certo. Semanas depois, um envio real mostrou que o e-mail não chegava.
+
+> [!CAUTION]
+> **ALERTA: confira antes da pré-carga e antes do Switch, nos DOIS tenants.**
+>
+> O ODM pode mostrar **Completed**, o encaminhamento pode aparecer ligado, e mesmo assim **o e-mail não chegar**. Quem barra é o Microsoft 365 do tenant de onde o e-mail **sai**, em duas travas independentes:
+>
+> 1. **Remote domains** (Exchange admin center): para **onde** se pode encaminhar.
+> 2. **Política de spam de saída** (Microsoft Defender): **quem** pode encaminhar.
+>
+> No lab, o *Remote domains* dos **dois** tenants estava bloqueado. Na primeira trava, o e-mail some **sem aviso para ninguém**.
+>
+> **Depois de migrar o primeiro usuário, envie um e-mail de verdade para o endereço antigo dele e confirme que chegou na caixa nova**, antes de seguir com os outros.
+
+### Pré-requisitos
+
+- Acesso de administrador ao Exchange admin center e ao Microsoft Defender **nos dois tenants**.
+- O acordo do time de segurança: liberar encaminhamento externo é uma exceção de segurança. O pedido é só para o domínio do outro tenant e só para as contas em migração.
+- Uma conta para enviar e outra para receber, que não sejam a mesma pessoa.
+
+### 7.1 Conceitos: quem encaminha e quem barra
+
+**A regra do encaminhamento:** a caixa que a pessoa não abre manda para a caixa que ela abre. No Switch, a caixa que ela abre muda, e a direção inverte.
+
+| Momento | O usuário abre | Quem encaminha | Onde liberar as travas | Domínio a liberar |
+|---|---|---|---|---|
+| Da pré-carga ao Switch | Origem | Destino → origem | No **destino** | O da origem |
+| Depois do Switch | Destino | Origem → destino | Na **origem** | O do destino |
+
+É uma ponte temporária. Ela só deixa de ser necessária quando o domínio da empresa muda de tenant e o e-mail passa a chegar direto na caixa nova.
+
+**As duas travas.** Pense em dois seguranças na saída de um prédio: o primeiro pergunta *para onde vai a carta*, o segundo pergunta *quem está mandando*. Os dois precisam deixar. Na documentação da Microsoft, quando uma configuração permite e outra bloqueia, [normalmente vale o bloqueio](https://learn.microsoft.com/en-us/defender-office-365/outbound-spam-policies-external-email-forwarding).
+
+| | Trava 1: Remote domains | Trava 2: política de spam de saída |
+|---|---|---|
+| **Onde fica** | Exchange admin center > Mail flow > Remote domains | Defender > Anti-spam policies (`security.microsoft.com/antispam`) |
+| **Controla** | **Para onde** se pode encaminhar | **Quem** pode encaminhar |
+| **No rastreio** | *Drop*, `RESOLVER.MSGTYPE.AF; handled AutoForward addressed to external recipient` | *Fail*, `550 5.7.520 ... Your organization does not allow external forwarding ... AS(7555)` |
+| **Aviso a quem enviou** | Nenhum | O Exchange gera um aviso de não entrega (NDR), mas **ele pode não chegar** ([ver o caso em aberto](#resolução-de-problemas-do-encaminhamento)) |
+| **A cada nova onda** | Não muda | **Precisa incluir as contas novas** |
+
+> [!WARNING]
+> **O valor *Automatic - System-controlled* engana.** Parece que permite, mas a Microsoft diz que ele equivale a *Off* em organizações novas e pode equivaler a *On* em algumas antigas. O resultado depende do tenant. Para as contas em migração, use **On** de forma explícita.
+
+### 7.2 O encaminhamento invertido depois do Switch
+
+O Teste Nexus 1 tinha passado pelo Switch em 07/12. Em 29/12, uma nova tarefa de e-mail para testar rótulos usou o template `Mail - Pré-carga padrão`. A tarefa terminou como *Completed*, e a caixa do **destino** passou a mostrar que encaminhava para a **origem**:
+
+![Aviso de encaminhamento na caixa do destino, apontando para a origem](../img/93-encaminhamento-invertido.png)
+
+**Causa provável, não confirmada:** o template foi feito para antes do corte e traz *Manage Mail Forwarding* com *From target to source*. A tela Mail Flow daquela tarefa não foi registrada antes do Finish.
+
+**O conserto:** refazer o **Switch Mailboxes** só daquela caixa.
+
+| Tela | Escolha |
+|---|---|
+| Start | Sem template, nome `Correcao encaminhamento Nexus 1` |
+| Mail Flow | **From source to target**, domínio personalizado em branco, *Mark as Switched* marcado |
+
+A tarefa levou cerca de 2 minutos. Depois, em **Settings > Mail > Forwarding** do Outlook, a origem aparecia encaminhando para o destino e o destino estava desligado.
+
+**Para não repetir:** em caixa *Switched*, qualquer nova passada de e-mail vai com **Manage Mail Forwarding desmarcado**. Vale ter um template próprio para o pós-corte.
+
+### 7.3 Passo a Passo: a origem não entregava para o destino
+
+Com a direção certa, faltava provar a entrega. O método serve para qualquer problema de e-mail: **testar, procurar, rastrear, ler o motivo, corrigir o mínimo e testar de novo.**
+
+**1. Testar com um envio real.** Do Teste Nexus 2 do destino para o endereço **antigo** do Teste Nexus 1 (`teste.nexus1@<origem>.onmicrosoft.com`), digitado inteiro: a sugestão do Outlook pode ser a caixa nova.
+
+**2. Procurar nas duas caixas**, em *Focused*, *Other* e *Junk Email*. O e-mail não estava em nenhuma, e ninguém recebeu aviso.
+
+**3. Rastrear no tenant que encaminha.** Exchange admin center da **origem** > **Mail flow > Message trace** > *Messages received by my primary domain in the last day*. O e-mail estava como **Failed**. Dois e-mails do dia anterior para o Teste Nexus 2 também: o bloqueio já existia **antes** do problema da seção 7.2.
+
+**4. Ler o motivo** em **Message events**:
+
+![Rastreio com o Drop por encaminhamento externo](../img/94-trace-remote-domains.png)
+
+O *Redirect* mostra que o Switch funcionou. O *Drop* logo depois mostra que o tenant de origem descartou a mensagem por ser encaminhamento para fora.
+
+**5. Corrigir a trava 1.** Em **Mail flow > Remote domains**, o *Default* (`*`, qualquer domínio) estava com *Not allow automatic forwarding*:
+
+![Remote domain Default bloqueando o encaminhamento](../img/95-remote-domains-default.png)
+
+O *Default* **não foi alterado**, porque isso abriria o encaminhamento para toda a internet. A correção foi uma exceção:
+
+| Campo de **Add a remote domain** | Valor |
+|---|---|
+| Name | `Tenant destino ODM` |
+| Remote domain | `<destino>.onmicrosoft.com` |
+| Email reply types | **Allow automatic forwarding** marcado |
+| Message reporting | *Allow non-delivery reports* marcado (já vem assim) |
+| Text and character set | Padrão |
+
+**6. Testar de novo.** O e-mail continuou sem chegar, mas o motivo **mudou**:
+
+![Rastreio com o erro 5.7.520](../img/96-trace-spam-saida.png)
+
+A primeira trava estava resolvida e revelou a segunda.
+
+**7. Corrigir a trava 2.** No Defender da **origem**, **Anti-spam policies > Create policy > Outbound**:
+
+| Tela | Valor |
+|---|---|
+| Name | `Encaminhamento contas migradas ODM` |
+| Users | `teste.nexus1` e `teste.nexus2` da origem. *Groups* e *Domains* vazios, porque os campos se somam com **And** |
+| Automatic forwarding rules | **On - Forwarding is enabled** |
+| Limites | `0`, que usa o padrão da Microsoft |
+
+![Encaminhamento ligado na política de saída](../img/97-politica-saida-encaminhamento.png)
+
+A política padrão ficou como estava. Em projeto, use um **grupo** com as contas migradas no lugar de usuários soltos.
+
+**8. Testar pela última vez.** Chegou. O campo *To* mostra o endereço **antigo**, e a mensagem está na caixa **nova**:
+
+![E-mail entregue na caixa nova](../img/98-entrega-caixa-nova.png)
+
+| Teste | Data | Resultado na origem | O que barrou |
+|---|---|---|---|
+| *Mandei para o antigo* | 29/12, 13h49 | Failed, sem aviso | Remote domains |
+| *Teste depois da liberacao* | 30/12, 11h51 | Failed, 5.7.520 | Política de spam de saída |
+| *Teste depois da segunda trava* | 30/12, 12h59 | **Entregue na caixa nova** | Nada |
+
+> [!NOTE]
+> O Teste Nexus 3 também passou pelo Switch, mas ficou fora da política de saída. O encaminhamento dele deve continuar bloqueado (dedução, não testado). É o que acontece com uma onda nova quando ninguém atualiza a política.
+
+### 7.4 O sentido contrário: destino para a origem (em andamento)
+
+É a direção usada **da pré-carga ao Switch**. O *Remote domains* do destino também só tinha o *Default*, bloqueado.
+
+**A caixa do teste.** Os três usuários do piloto já tinham passado pelo Switch, e inverter o encaminhamento deles estragaria a seção 7.3. O teste usou a `LAB-Compartilhada-Cloud`, que não passou pelo Switch e encaminha do destino para a origem, como pedia a [migração dela em 08/12](grupos-e-objetos.md).
+
+![Encaminhamento para a origem sem guardar cópia](../img/99-encaminhamento-sem-copia.png)
+
+> [!CAUTION]
+> **Repare em *Deliver message to both* desmarcado.** A caixa não guarda cópia do que encaminha. Se uma trava barrar, o e-mail **não fica em lugar nenhum**.
+
+| Etapa | Data | Resultado |
+|---|---|---|
+| Envio *Teste sentido contrario* | 30/12, 13h52 | Failed: o mesmo *Drop* da trava 1, sem aviso e sem cópia. **E-mail perdido** |
+| Trava 1 no destino: remote domain `Tenant origem ODM`, para `<origem>.onmicrosoft.com` | 30/12 | Criado |
+| Envio *Teste contrario 2* | 30/12, 17h37 | Voltou o aviso *"Your email couldn't be forwarded"*: passou da trava 1 e foi barrado de novo |
+
+**Pendente:**
+
+- [ ] Confirmar o código do aviso. O esperado é `5.7.520`, da trava 2, mas ele não aparece no trecho registrado.
+- [ ] Ver a política de spam de saída do destino e criar a exceção só para essa caixa.
+- [ ] Repetir o envio e confirmar a **entrega na caixa da origem**.
+
+### Resolução de Problemas do encaminhamento
+
+| Sintoma | Causa | O que fazer |
+|---|---|---|
+| Caixa do destino mostra *Forwarding* para a origem depois do Switch | Provável tarefa com o template da pré-carga | Refazer o Switch só da caixa ([7.2](#72-o-encaminhamento-invertido-depois-do-switch)) |
+| ODM *Completed*, encaminhamento ligado, e-mail não chega e ninguém recebe aviso | Trava 1, *Remote domains* | Exceção para o domínio do outro tenant |
+| Rastreio com `550 5.7.520 ... AS(7555)` | Trava 2, política de spam de saída | Política *Outbound* só para as contas migradas |
+| *Delivered* no tenant de quem enviou, mas o e-mail não chegou | Cada tenant só enxerga o próprio trecho | Rastrear também no tenant que **encaminha** |
+| E-mail recente não aparece no Message trace | A busca terminava antes do envio | Conferir o **End date** e pesquisar de novo. *Refresh* pode repetir o intervalo antigo |
+| Liberou e continua barrando | Outra trava, ou a mudança ainda não valeu | Ler o motivo de novo: se mudou, é a próxima trava |
+
+**Em aberto: o aviso de erro que não chegou.** No teste de 30/12 às 11h51, o rastreio da origem diz que o NDR foi enviado ao Teste Nexus 2. No rastreio do destino, esse aviso (*Undeliverable*, 11h53) aparece como **Failed**. O motivo ainda não foi investigado. Até lá, não conte com o aviso para descobrir o problema.
+
+### 7.5 Checklist para o projeto
+
+**Antes da pré-carga:**
+
+- [ ] Remote domains nos **dois** tenants: existe exceção para o domínio do outro?
+- [ ] Política de spam de saída nos **dois** tenants: as contas da onda estão em uma política com **On**?
+- [ ] Segurança do cliente de acordo com as exceções e com a data para removê-las.
+- [ ] Envio real para o endereço do **destino** de uma conta de teste: chegou na origem?
+
+**Depois do Switch do primeiro usuário:**
+
+- [ ] Encaminhamento conferido dos dois lados: origem ligada, destino desligado.
+- [ ] Envio real para o endereço **antigo**: chegou na caixa nova?
+
+**A cada onda:** contas novas incluídas no grupo da política de saída.
+
+**No fim do projeto:** remover o encaminhamento, os remote domains e as políticas criadas.
+
+### 7.6 Lições
+
+1. ***Completed* quer dizer que a ferramenta terminou, não que o e-mail chega.** O ODM fez a parte dele; quem barrou foi o tenant.
+2. **Consertar uma trava pode revelar outra.** Por isso o teste se repete depois de cada correção.
+3. **Libere o mínimo.** Um domínio e as contas em migração, nunca o *Default*.
+4. **Template tem fase.** O da pré-carga não serve para uma caixa que já passou pelo corte.
+
+### Fontes
+
+- Microsoft: [Control external email forwarding and fix 5.7.520 errors](https://learn.microsoft.com/en-us/defender-office-365/outbound-spam-policies-external-email-forwarding)
+- Microsoft: [Remote domains in Exchange Online](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/remote-domains/remote-domains)
 
 ---
 

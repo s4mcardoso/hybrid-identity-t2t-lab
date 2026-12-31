@@ -15,8 +15,8 @@ Na ordem em que costumam entrar no projeto:
 | # | Módulo | O que cobre | Status no lab | Guia |
 |---|---|---|---|---|
 | 1 | **Contas** | Discovery, Match e Map from File: ligar cada conta da origem à conta certa do destino | ✅ Concluído | [Contas](contas.md) |
-| 2 | **Rótulos** | Rótulos de confidencialidade com criptografia, descobertos e casados antes do conteúdo | 🟧 Descoberta feita, Match pendente | [Rótulos](rotulos.md) |
-| 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | ✅ Concluído até o Switch; a troca da caixa antiga por contato fica para a limpeza | [E-mail](email.md) |
+| 2 | **Rótulos** | Rótulos de confidencialidade com criptografia, descobertos e casados antes do conteúdo | ✅ Match feito; arquivo e e-mail criptografados abertos no destino, com o rótulo | [Rótulos](rotulos.md) |
+| 3 | **E-mail** | Caixas: pré-carga, deltas, encaminhamento e o assistente de 12 telas | ✅ Concluído até o Switch, com a entrega origem → destino provada; o sentido destino → origem está em teste e a troca da caixa antiga por contato fica para a limpeza | [E-mail](email.md) |
 | 4 | **OneDrive** | Arquivos pessoais dos usuários | ✅ Pré-carga e 2 deltas validados pelo hash | [OneDrive](onedrive.md) |
 | 4b | **Grupos e objetos** | Listas, grupos com e-mail, caixas compartilhadas e de sala, da nuvem e do AD: Match, Migrate, permissões e X500 | ✅ Validado lado a lado (membros, acessos e X500) | [Grupos e objetos](grupos-e-objetos.md) |
 | 5 | **Teams e grupos** | Teams, grupos do M365 e grupos de segurança: Provision e Migrate | ✅ Teams validado em duas passadas (inclui canal privado) e grupo do M365 sem Team migrado e conferido | [Teams e grupos](teams-grupos.md) |
@@ -29,8 +29,8 @@ flowchart LR
     classDef ok fill:#EAF3DE,stroke:#3B6D11,color:#27500A
     classDef doing fill:#FAEEDA,stroke:#854F0B,color:#633806
     classDef todo fill:#F1EFE8,stroke:#5F5E5A,color:#444441
-    class C,E,O,P ok
-    class R,T doing
+    class C,R,E,O,P ok
+    class T doing
     class S todo
 ```
 

@@ -255,4 +255,4 @@ O detalhe do fluxo está em [Rótulos de confidencialidade](../odm-m365/rotulos.
 
 ---
 
-**Próximo:** o passo a passo do lab, com o rótulo "Lab - Criptografado" nos dois tenants, o Match no ODM e o teste de abrir no destino *(em breve)*.
+**Próximo:** o [passo a passo do lab](../odm-m365/rotulos.md#2-no-lab-do-match-à-prova-no-destino), com o Match do "Lab - Criptografado" no ODM e a prova de que o arquivo e o e-mail abrem no destino.
